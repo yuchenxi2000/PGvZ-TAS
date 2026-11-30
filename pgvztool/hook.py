@@ -256,6 +256,14 @@ def GameSelector__ButtonDepress(orig, selector: Lawn.GameSelector, button_id: in
             )
 
 
+# 失焦暂停会跳过 DoUpdateFrames，在主线程入口先完成网页连接。
+@LawnMod.MonoModUtils.HookTo(Sexy.Main.Update)
+def Main__Update(orig, main, game_time):
+    if not main.IsActive and not Sexy.Main.RunWhenLocked:
+        gui_dispatcher.run_pending(connections_only=True)
+    return orig(main, game_time)
+
+
 # 在 Board 暂停、尚无 Board 或全局慢速跳过逻辑更新时，也处理网页动作。
 # 选择包含加载收尾逻辑的基类实现，避免较短的 LawnApp.DoUpdateFrames 被内联。
 @LawnMod.MonoModUtils.HookTo(Sexy.SexyAppBase.DoUpdateFrames)

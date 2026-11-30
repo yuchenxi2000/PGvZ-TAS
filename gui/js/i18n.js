@@ -120,7 +120,7 @@ window.PGvZI18n = (() => {
             status: {
                 disconnected: '未连接',
                 connecting: '正在连接...',
-                initializing: '正在初始化修改器...',
+                initializing: '初始化中，请切回游戏',
                 connected: '可操作',
                 reconnecting: '正在重连，3秒后重试...',
                 error: '连接错误',
@@ -389,7 +389,7 @@ window.PGvZI18n = (() => {
             status: {
                 disconnected: 'Disconnected',
                 connecting: 'Connecting...',
-                initializing: 'Initializing the mod...',
+                initializing: 'Initializing. Please switch back to the game.',
                 connected: 'Ready',
                 reconnecting: 'Reconnecting, retrying in 3s...',
                 error: 'Connection error',

@@ -684,6 +684,9 @@ test('HTTP startup waits for readiness and preserves PC restore and mobile pull'
         assert.equal(request.kind, 'connect');
         assert.equal(request._clientId, 'client-1');
         assert.equal('state' in request, !mobile);
+        assert.equal(gui.model.statusText.value, 'Initializing. Please switch back to the game.');
+        gui.model.setLanguage('zh');
+        assert.equal(gui.model.statusText.value, '初始化中，请切回游戏');
         if (!mobile) {
             assert.equal(request.state.cheat.freePlant, true);
             assert.equal(request.state.cheat.autoCollect, false);
@@ -693,6 +696,7 @@ test('HTTP startup waits for readiness and preserves PC restore and mobile pull'
         assert.equal(gui.lastRequest('request').options.headers['X-PGvZ-Instance'], readyStatus.instance);
         gui.http.message({ results: [completed(request, sync(1, { cheat: { freePlant: !mobile } }))] });
         assert.equal(gui.model.connected.value, true);
+        assert.equal(gui.model.statusText.value, '可操作');
         assert.equal(gui.model.gameVersion.value, readyStatus.version);
         assert.equal(gui.model.modVersion.value, readyStatus.modVersion);
         assert.equal(gui.model.cheatOption.freePlant, !mobile);

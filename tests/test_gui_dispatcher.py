@@ -440,6 +440,42 @@ class GuiDispatcherTests(unittest.TestCase):
         self.assertEqual(tuple(state['speed']), ('board',))
         self.assertEqual(state['speed']['board']['numerator'], 0)
 
+    def test_unfocused_update_completes_connections_and_defers_other_requests(self):
+        tree = ast.parse((ROOT / 'pgvztool/hook.py').read_text(encoding='utf-8'))
+        hook = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
+                    and node.name == 'Main__Update')
+        hook.decorator_list = []
+        main_type = types.SimpleNamespace(RunWhenLocked=False)
+        namespace = {'gui_dispatcher': self.dispatcher, 'Sexy': types.SimpleNamespace(Main=main_type)}
+        exec(compile(ast.Module(body=[hook], type_ignores=[]), 'gui-connect-hook', 'exec'), namespace)
+        main = types.SimpleNamespace(IsActive=False)
+        game_time = object()
+
+        self.dispatch('setSun', {'value': 5}, request_id='before-connect')
+        self.submit('connect', client_id='new', state={'cheat': {'noCooldown': True}}, request_id='connect')
+        self.dispatch('setSun', {'value': 15}, client_id='new', request_id='after-connect')
+
+        def original(instance, frame_time):
+            self.assertIs(instance, main)
+            self.assertIs(frame_time, game_time)
+            self.registry.require_client('new')
+            self.assertEqual(self.board.mSunMoney, 0)
+
+        self.main_thread = True
+        try:
+            namespace['Main__Update'](original, main, game_time)
+        finally:
+            self.main_thread = False
+
+        connect, = self.results('new')
+        self.assertTrue(connect['ok'])
+        self.assertFalse(connect['value']['state']['cheat']['noCooldown'])
+        self.assertEqual(self.results(), [])
+        self.run_tasks()
+        self.assertEqual(self.board.mSunMoney, 15)
+        self.assertEqual([result['id'] for result in self.results()], ['before-connect'])
+        self.assertEqual([result['id'] for result in self.results('new')], ['after-connect'])
+
     def test_only_named_enum_members_are_accepted(self):
         for value in ('NotAZombie', '__class__', 'name', 0):
             with self.subTest(value=value):

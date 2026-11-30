@@ -210,12 +210,17 @@ class GuiDispatcher:
             del self._records[key]
         self._pending = [record for record in self._pending if record['status'] == 'pending']
 
-    def run_pending(self):
+    def run_pending(self, *, connections_only=False):
         """只由 hook.py 调用；业务执行期间不持队列锁。"""
         with self._lock:
-            self._cleanup_locked()
-            pending = self._pending
-            self._pending = []
+            if connections_only:
+                pending = [record for record in self._pending if record['request']['kind'] == 'connect']
+                if not pending:
+                    return
+                self._pending = [record for record in self._pending if record['request']['kind'] != 'connect']
+            else:
+                self._cleanup_locked()
+                pending, self._pending = self._pending, []
         for record in pending:
             with self._lock:
                 self._cleanup_locked()

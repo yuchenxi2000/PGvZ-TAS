@@ -82,7 +82,8 @@ Python 调试代码调用游戏对象时仍需遵守主线程约束。
 同一设备可同时打开多个页面，每个页面实例生成唯一 `_clientId`。连接和释放在主线程
 调用 `SyncRegistry.connect()` 和 `release()`，释放只影响发起该请求的页面。游戏后台暂停、
 网页后台挂起和空闲期间，页面可以继续领取其结果。动作在主线程按服务器入队顺序执行，
-同一字段连续收到多个修改时，最后执行的值生效。
+同一字段连续收到多个修改时，最后执行的值生效。窗口失焦导致游戏暂停时，连接请求可以
+先于等待常规更新的其他请求完成，快照反映连接执行时的游戏状态。
 
 每个游戏进程只在首个成功连接时应用随请求提交的 PC 恢复设置并生成快照。如果第一个页面
 未提交设置，所有页面从游戏当前状态开始。后续连接均读取快照，包括关掉所有页面后再打开。
@@ -145,9 +146,25 @@ Python 调试代码调用游戏对象时仍需遵守主线程约束。
 
 ### 后台暂停等待与连接恢复
 
-手机网页在前台、游戏在后台暂停，或 PC 关闭后台运行时，HTTP 服务可能仍可接收请求，
-但游戏主线程暂时不会推进 `run_pending()`。排队中的请求可长期等待，空轮询不触发重连或重发。
-手机系统也可能挂起整个游戏进程，此时正在进行的 HTTP 请求可能停住，至恢复后继续。
+PGvZ 1.4.3 在窗口失焦且关闭「后台运行」时，`Sexy.Main.Update()` 在调用 `UpdateApp()` 前返回。
+`UpdateApp()` 下游的 `SexyAppBase.DoUpdateFrames()` 钩子因此无法消费普通请求。
+HTTP 监听和处理请求的 IronPython 线程独立于这条更新路径。只要系统仍调度游戏进程，
+`/api/status` 可以返回 `ready: true`，`/api/request` 也可将 `connect` 入队并返回 `queued`，
+但 `/api/poll` 要等主线程执行 `connect` 后才会返回初始化结果。游戏原生的 `/Py` 调试接口也独立于
+游戏帧更新，`PyHub.OnMessage()` 直接在 WebSocket 消息回调中执行 IronPython 代码。
+
+完整的首次同步包含 PC 设置恢复和实时状态快照。恢复可写入 `LawnApp`、`Board` 或启停脚本，
+即使省略恢复设置，快照仍会读取 `LawnApp` 上的无冷却和彩蛋模式，以及当前 `Board` 的速度。
+这些访问需在主线程执行，HTTP 线程可以读取主线程已经生成的结果。
+
+Windows 实测时，游戏最小化且 `RunWhenLocked` 为 `false`，前台与失焦时的 `Main.Update()`
+入口由同一条主线程执行。修改器在失焦且关闭「后台运行」时从该入口仅处理 `connect`，
+随后由原方法判断是否执行游戏更新。如果首个 PC 页面恢复了「后台运行」为开启，原方法
+会按恢复后的设置继续更新。该入口依赖平台继续调度游戏循环。
+
+排队中的请求可长期等待，空轮询不触发重连或重发。手机系统也可能挂起整个游戏进程，
+此时正在进行的 HTTP 请求可能停住，至恢复后继续。
+网页在初始化期间提示「初始化中，请切回游戏」，收到首次状态同步结果后即可操作。
 
 HTTP 连接失败或服务实例变更时，网页约 3 秒后重新查询状态，并用原有页面 ID 重新申请会话。
 旧动作不自动重放，已经提交但没有回包的动作显示为执行结果未确认。
@@ -284,18 +301,25 @@ PGvZ-TAS 在模组导入时安装 `ZBCheatDialog` 的 IL 钩子。复选框 5（
 重设地形的脚本。这是对当前 Board 的一次赋值，后续游戏自身的存档或换轮行为仍按原生
 逻辑处理。具体字段的影响见[场景、格子地形与行类型](../../game-mechanics/other/background-and-terrain.md)。
 
-### 统一的主线程入口
+### 主线程处理入口
 
 `hook.py` 挂钩 `Sexy.SexyAppBase.DoUpdateFrames()`，先调用
 `gui_dispatcher.run_pending()`，再原样调用 `orig(app)` 并返回原结果。此入口在 Board 更新
 及全局快慢速分帧之前，因此主菜单、选卡界面、TAS 暂停或 Board 速度为零时都能处理请求。
+窗口失焦导致该入口被跳过时，`Sexy.Main.Update()` 的钩子仅处理 `connect`，见
+[后台暂停等待与连接恢复](#后台暂停等待与连接恢复)。
 不要将请求队列放到 `Board.UpdateGame()` 驱动的普通脚本中：`Board.Update()` 会在
 `mManualPaused` 或 `mAccelerationNumerator == 0` 时提前返回，无法处理暂停中的请求。
 
-入口选择依据本地 PGvZ 1.3.1 源码的 `SexyAppBase.UpdateApp()` →
+入口选择依据本地 PGvZ 1.4.3 反编译源码的 `SexyAppBase.UpdateApp()` →
 `LawnApp.DoUpdateFrames()` → `SexyAppBase.DoUpdateFrames()` → `LawnApp.UpdateFrames()`
 调用链。`LawnApp.DoUpdateFrames()` 只是一个很短的转发，可能被内联；基类实现包含加载
 收尾步骤。原有框架更新钩子及脚本调度规则保持不变。
+
+`Main.Update()` 在处理窗口输入后调用 `UpdateApp()`，后者处理音频与触控后才进入
+`DoUpdateFrames()`。常规请求在此时执行，速度变化在帧更新后读取。反编译源码中，
+`Sexy.Dialog.WaitForResult(bool)` 也有独立的 `UpdateApp()` 循环，该路径由同一个
+`DoUpdateFrames()` 钩子覆盖。
 
 ## 状态同步策略
 
