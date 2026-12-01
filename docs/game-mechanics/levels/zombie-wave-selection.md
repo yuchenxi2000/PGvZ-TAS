@@ -1,6 +1,6 @@
 # 自然出怪的种类抽取与随机数控制
 
-本文依据本地 PGvZ 1.3.0、1.3.1 的 `Board.cs`、`Challenge.cs`、
+本文依据 PGvZ 1.4.3 的 `Board.cs`、`Challenge.cs`、
 `Sexy/RandomNumbers.cs`，记录自然出怪的种类选择与修改器接入方式。
 波次刷出的时机另见[僵尸波次刷新机制](zombie-spawning.md)。
 

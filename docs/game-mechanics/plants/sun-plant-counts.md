@@ -1,7 +1,7 @@
 # 产阳光植物数量统计
 
-本文依据本地 PGvZ 1.3.2 反编译源码，说明 `Board.mMaxSunPlants` 的统计方式、
-生命周期及其与 `CountSunFlowers()` 的区别。未核对其他支持版本，未做游戏内实测。
+本文依据 PGvZ 1.4.3 的反编译源码，说明 `Board.mMaxSunPlants` 的统计方式、
+生命周期及其与 `CountSunFlowers()` 的区别。
 
 ## `mMaxSunPlants`：种植时采样的历史峰值
 
@@ -80,8 +80,6 @@ if (num > mMaxSunPlants)
   剩余产阳光植物的逻辑，不依据历史峰值。
 
 ## 源码导航
-
-以下路径相对于本地 `PGvZ-Mac/src/Lawn/`：
 
 | 文件 | 重点 |
 |---|---|

@@ -1,6 +1,6 @@
 # 普通子弹机制
 
-本文依据 PGvZ 1.2.6 的反编译代码，记录普通子弹（`Projectile`）的存储、创建、运动、碰撞、绘制和回收机制。这里的 `ProjectileType.Fireball` 是火炬树桩转化出的火豌豆，不是[僵王火球](../zombies/boss-balls.md)。
+本文依据 PGvZ 1.4.3 的反编译源码，记录普通子弹（`Projectile`）的存储、创建、运动、碰撞、绘制和回收机制。这里的 `ProjectileType.Fireball` 是火炬树桩转化出的火豌豆，不是[僵王火球](../zombies/boss-balls.md)。
 
 ## 存储与生命周期
 
@@ -97,6 +97,6 @@ projectile = board.AddProjectile(x, y, render_order, row, projectile_type)
 
 `ZombiePea` 会先通过 `FindCollisionTargetPlant` 攻击植物，也可以命中被魅惑僵尸。符咒子弹不进入通用命中处理。
 
-命中后 `DoImpact` 从 `GameConstants.gProjectileDefinition` 取得基础伤害，应用冰冻、黄油、火焰、溅射等类型效果，生成命中特效并调用 `Die`。子弹飞出水平边界、烟雾弹达到寿命、星星飞出纵向边界或撞上无法越过的高地时也会销毁。
+命中后 `DoImpact` 通过 `GetProjectileDamage()` 读取伤害，根据全局子弹定义和创意关卡属性覆盖计算，应用冰冻、黄油、火焰、溅射等类型效果，生成命中特效并调用 `Die`。子弹飞出水平边界、烟雾弹达到寿命、星星飞出纵向边界或撞上无法越过的高地时也会销毁。
 
 当前 23 种有效类型的基础伤害由全局定义表给出：普通豌豆类多为 20，卷心菜和黄油为 40，瓜类为 80，篮球为 75，玉米加农炮弹为 300，三种符咒为 0。

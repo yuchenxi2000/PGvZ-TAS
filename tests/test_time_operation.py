@@ -14,6 +14,8 @@ class FakeGameMode:
     ChallengeZenGarden = 2
     TreeOfWisdom = 3
     ChallengeZombiquarium = 4
+    CornRoulette = 5
+    CornRouletteEndless = 6
 
 
 class FakeApp:
@@ -27,6 +29,9 @@ class FakeApp:
 
     def IsFinalBossLevel(self):
         return self.final_boss
+
+    def IsCornRouletteLevel(self):
+        return self.mGameMode in (FakeGameMode.CornRoulette, FakeGameMode.CornRouletteEndless)
 
     def IsIZombieLevel(self):
         return False
@@ -197,6 +202,16 @@ class WaveClockTests(unittest.TestCase):
         with self.assertRaises(StopIteration):
             next(generator)
         self.assertTrue(self.gvar.timePassed)
+
+    def test_corn_roulette_modes_finish_without_waiting_for_a_wave(self):
+        for mode in (FakeGameMode.CornRoulette, FakeGameMode.CornRouletteEndless):
+            with self.subTest(mode=mode):
+                self.context['app'].mGameMode = mode
+                self.gvar.timePassed = False
+
+                with self.assertRaises(StopIteration):
+                    next(self.time_operation.Prejudge(0, 1))
+                self.assertTrue(self.gvar.timePassed)
 
 
 if __name__ == '__main__':

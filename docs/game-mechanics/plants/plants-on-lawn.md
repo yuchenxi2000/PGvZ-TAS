@@ -1,10 +1,7 @@
 # 格内植物分类、种植检查与僵尸选靶
 
-本文依据本地 PGvZ 1.3.0、1.3.1 反编译源码，记录 `PlantsOnLawn`、
-`Board.GetPlantsOnLawn`、`Board.GetTopPlantAt` 及相关种植、攻击机制。
-文中列出的核心查询、种植、选靶方法在这两个版本中实现一致。
-仓库还支持 1.3.2–1.3.4，但本地没有这些版本的完整反编译目录，本文未核对其实现。
-以下描述均指游戏原生逻辑；修改器绕过种植检查的影响见第 8 节。
+本文依据 PGvZ 1.4.3 的反编译源码，记录 `PlantsOnLawn` 的四槽分类、`GetTopPlantAt()` 的
+分层查询，以及种植、僵尸选靶与铲子操作如何使用这些结果。
 
 ## 1. 数据模型：查询时生成的四槽结果
 
@@ -192,7 +189,7 @@ if (plant.NotOnGround()
 - 搬运玉米炮走 `IsValidCobCannonSpotMovePlant`：两格均须允许放玉米投手，
   并同样要求两格花盆有无一致。
 
-`MouseDownWithPlant` 随后才执行替换：升级/融合会移除原普通植物，
+`MouseUpWithPlant` 随后才执行替换：升级/融合会移除原普通植物，
 种玉米炮还会移除右格的普通植物；种香蒲会清理查询到的 U 和 N。
 所以 `CanPlantAt` 是资格检查，植物的删除、新建和搬运由后续逻辑负责。
 香蒲本身属于 N，原睡莲被消耗后不会以 U 继续留在下面。
@@ -345,31 +342,22 @@ Zombie.CheckIfPreyCaught（状态、攻击节拍、魅惑等前置条件）
 
 ## 9. 反编译源码导航
 
-本地目录为 `E:\programming\PGvZ\PGvZ-decompilation-1.3.0` 和
-`E:\programming\PGvZ\PGvZ-decompilation-1.3.1`。
-下表行号对应 1.3.1，后续版本应按方法名重新定位。
+入口对应 PGvZ 1.4.3 的反编译源码。
 
-| 文件 | 入口（1.3.1 行号） | 核对内容 |
+| 文件 | 入口 | 核对内容 |
 |---|---|---|
-| `Lawn/PlantsOnLawn.cs` | 3 | 四字段结构体 |
-| `Lawn/TopPlant.cs` | 3 | 查询优先级枚举 |
-| `Lawn/Board.cs` | `GetPlantsOnLawn` 6926、`GetTopPlantAt` 6819 | 分类、模仿者、玉米炮覆盖、优先级 |
-| `Lawn/Plant.cs` | `IsFlying` 2897、`NotOnGround` 3593 | 飞行层与离地过滤 |
-| `Lawn/Board.cs` | `CanPlantAt` 3110、`MouseDownWithPlant` 5973 | 种植资格和实际替换 |
-| `Lawn/Challenge.cs` | `CanPlantAt` 1612 | 关卡模式的种植区域约束 |
-| `Lawn/Plant.cs` | `IsUpgradableTo` 6926、`GetValidFusion` 6981 | 升级与融合 |
-| `Lawn/Board.cs` | `IsValidCobCannonSpot` 11386 及后续两个辅助方法 | 玉米炮双格条件 |
-| `Lawn/Zombie.cs` | `CheckIfPreyCaught` 1459、`FindPlantTarget` 2966、`CanTargetPlant` 7033、`EatPlant` 1505 | 近战调用链、资格和伤害执行 |
-| `Lawn/Plant.cs`、`Lawn/GameConstants.cs` | `GetPlantRect` 3301、`GetRectOverlap` 722 | 植物框和横向重叠 |
-| `Lawn/Zombie.cs` | `CheckSquish` 2984、`SquishAllInSquare` 8033、`UpdateZombieGargantuar` | 碾压和整格砸击 |
-| `Lawn/Zombie.cs` | `BungeeStealTarget` 4739、`BungeeLiftTarget` 11459、`FindCatapultTarget` 7191 | 蹦极、投篮 |
-| `Lawn/Projectile.cs` | `FindCollisionTargetPlant` 1429 | 弹丸重新选择格内受击层 |
-| `Lawn/Board.cs` | `SpecialPlantHitTest` 11071、`MouseHitTestPlant` 13144、`ToolHitTest` 11102 | 特殊命中和工具选取 |
-| `Sexy/Debug.cs` | `ASSERT` 29 | 同槽冲突只记录日志，赋值继续 |
-
-已逐方法对比两个版本的 `GetPlantsOnLawn`、`GetTopPlantAt`、`Board.CanPlantAt`、
-三个玉米炮位置检查方法、`SpecialPlantHitTest`、`MouseHitTestPlant`、`NotOnGround`、
-`IsFlying`、`IsUpgradableTo`、`GetValidFusion`、`GetPlantRect`、`FindPlantTarget`、
-`CanTargetPlant`、`SquishAllInSquare`、`BungeeStealTarget`、`BungeeLiftTarget`、
-`FindCatapultTarget`、`FindCollisionTargetPlant`，方法体一致。
-本文是源码调查结论，未进行游戏内逐项实测。
+| `Lawn/PlantsOnLawn.cs` | `PlantsOnLawn` | 四字段结构体 |
+| `Lawn/TopPlant.cs` | `TopPlant` | 查询优先级枚举 |
+| `Lawn/Board.cs` | `GetPlantsOnLawn`、`GetTopPlantAt` | 分类、模仿者、玉米炮覆盖、优先级 |
+| `Lawn/Plant.cs` | `IsFlying`、`NotOnGround` | 飞行层与离地过滤 |
+| `Lawn/Board.cs` | `CanPlantAt`、`MouseUpWithPlant` | 种植资格和实际替换 |
+| `Lawn/Challenge.cs` | `CanPlantAt` | 关卡模式的种植区域约束 |
+| `Lawn/Plant.cs` | `IsUpgradableTo`、`GetValidFusion` | 升级与融合 |
+| `Lawn/Board.cs` | `IsValidCobCannonSpot`、`IsValidCobCannonSpotMovePlant`、`IsValidCobCannonSpotHelper` | 玉米炮双格条件 |
+| `Lawn/Zombie.cs` | `CheckIfPreyCaught`、`FindPlantTarget`、`CanTargetPlant`、`EatPlant` | 近战调用链、资格和伤害执行 |
+| `Lawn/Plant.cs`、`Lawn/GameConstants.cs` | `GetPlantRect`、`GetRectOverlap` | 植物框和横向重叠 |
+| `Lawn/Zombie.cs` | `CheckSquish`、`SquishAllInSquare`、`UpdateZombieGargantuar` | 碾压和整格砸击 |
+| `Lawn/Zombie.cs` | `BungeeStealTarget`、`BungeeLiftTarget`、`FindCatapultTarget` | 蹦极、投篮 |
+| `Lawn/Projectile.cs` | `FindCollisionTargetPlant` | 弹丸重新选择格内受击层 |
+| `Lawn/Board.cs` | `SpecialPlantHitTest`、`MouseHitTestPlant`、`ToolHitTest` | 特殊命中和工具选取 |
+| `Sexy/Debug.cs` | `ASSERT` | 同槽冲突只记录日志，赋值继续 |

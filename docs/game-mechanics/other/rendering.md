@@ -1,26 +1,30 @@
 # 游戏渲染与坐标系统
 
+依据 PGvZ 1.4.3 的反编译源码核对。
+
 ## 三种坐标系统
 
-- **屏幕坐标 (Screen)**：原始鼠标/触摸输入。`Board.mX` / `Board.mY` 是 Widget 在屏幕上的偏移。铲子按钮、进度条、种子栏等 UI 元素使用屏幕坐标。
+- **逻辑屏幕坐标与界面局部坐标**。窗口中的鼠标或触摸位置先映射到游戏逻辑画面，再由控件系统转换到 Board 局部。`Board.mX/mY` 是 Board 控件的平移，铲子、进度条等使用未应用 Camera 的局部界面坐标。
 - **场地/世界坐标 (Board/World)**：`Plant.mX/Y`、`Zombie.mPosX/Y`（float）、`Zombie.mX/Y`（int，`= (int)mPosX/Y`）。由 `GridToPixel` 返回。Camera 变换连接屏幕坐标和场地坐标。
 - **格子坐标 (Grid)**：离散 `(col, row)`。范围 `col∈[0,8]`，`row∈[0,4]`（5行）或 `row∈[0,5]`（6行）。`PixelToGrid` 将场地坐标转为格子坐标。
 
 ## Camera 变换
 
-定义在 `Board.Camera`（反编译 Board.cs:80-132）：
+`Board.Camera` 使用以下公式。`halfW`、`halfH` 分别是相机逻辑宽高的一半，
+`offsetX` 是 `Constants.Board_Offset_AspectRatio_Correction`，只作用于 X 轴。
 
+```text
+boardX = (screenX - Camera.X - halfW + offsetX) / Zoom + halfW - offsetX
+boardY = (screenY - Camera.Y - halfH) / Zoom + halfH
+
+screenX = (boardX - halfW + offsetX) * Zoom + halfW - offsetX + Camera.X
+screenY = (boardY - halfH) * Zoom + halfH + Camera.Y
 ```
-ScreenToBoard:  board = (screen - Camera.XY - halfScreen) / Zoom + halfScreen - boardOffsetX
-BoardToScreen:  screen = (board - halfScreen + boardOffsetX) * Zoom + halfScreen - boardOffsetX + Camera.XY
-```
 
-- `Camera.X`, `Camera.Y`：平移偏移（用于屏幕震动、场景切换）
-- `Camera.Zoom`：缩放因子。PC = 1.0，手机 ≈ 0.833
-- `boardOffsetX`：`Constants.Board_Offset_AspectRatio_Correction`（随分辨率不同）
-- `halfScreen`：`screenWidth/2` 或 `screenHeight/2`
-
-Camera 通过 Graphics 变换栈实现（`g.pushTransform` / `g.popTransform`）。
+相机的 `ScreenToBoard()` 和整数重载会截断计算结果，浮点 `ScreenToBoardReplace()` 保留小数。
+公式中的屏幕参数属于游戏逻辑画面，调用者还应按输入或绘制入口处理 Board 的 Widget 平移
+和分辨率缩放。`Camera.Zoom` 基于场景和设备配置，还会随[格子放大](grid-focus.md)变化。
+绘制端通过 `ApplyTransform()` 和 `ResetTransform()` 操作 Graphics 变换栈。
 
 ### 各对象坐标归属
 
@@ -39,45 +43,24 @@ Camera 通过 Graphics 变换栈实现（`g.pushTransform` / `g.popTransform`）
 
 ## 绘制钩子的层级
 
-```
-LawnApp.DrawGame              ← 最顶层（遮挡对话框）
-  └─ WidgetManager.DrawScreen
-       ├─ 对话框 / SeedChooserScreen
-       └─ Board.Draw           ← 中间层：orig 之后绘制（Board 内容已画完，屏幕坐标，对话框未画）
-            └─ DrawGameObjects
-                 └─ DrawShovel ← 最底层（每加一个新 UI 就要新钩子）
-```
+`LawnApp.DrawGame()` 调用 `WidgetManager.DrawScreen()` 按 Widget 顺序绘制。
+`Board.Draw()` 在 Camera 生效时绘制场地并恢复变换，商店或图鉴对话框打开时会直接返回。
+`DrawGameObjects()` 按渲染列表绘制。种子栏和顶部道具所在的 `TopUi`、进度条所在的
+`BottomUi` 会暂时恢复到未应用 Camera 的界面坐标，绘制完成后再应用场地变换。
 
-**Board.Draw**（Board.cs:4921）是推荐的钩子点：
+修改器把叠加层放在 `Board.Draw()` 原方法之后。先应用 Camera，绘制植物与僵尸血条、
+植物和弹坑冷却、松鼠提示。随后恢复界面坐标，绘制轻松放置、波次信息及 TAS 控件。
+此时仍处于 Board 的 Widget 绘制上下文，后续对话框可覆盖这些叠加层。
 
-```csharp
-public override void Draw(Graphics g)
-{
-    if (商店/图鉴打开) return;
-    Camera.ApplyTransform(g);   // push：进入场地坐标
-    DrawGameObjects(g);         // 画所有内容
-    Camera.ResetTransform(g);   // pop：回到屏幕坐标
-}
-```
+绘制辅助函数位于 `pgvztool/overlay.py`。`pgvztool/hook.py` 管理 `Board.Draw()`、
+`SeedBank.Draw()` 等挂钩及 Camera 变换。
 
-`orig(board, g)` 返回后：Camera 已 Reset，Board 所有内容已画完，对话框尚未渲染。当前处于屏幕坐标空间。
+### 僵尸血条
 
-**DrawGameObjects** 内部按排序后的渲染列表逐一绘制。TopUi（种子栏、铲子）和 BottomUi（进度条、割草机）会临时 Reset Camera 以屏幕坐标绘制：
-
-```csharp
-case RenderObjectType.TopUi:
-    Camera.ResetTransform(g);   // 屏幕坐标
-    DrawUITop(g);
-    Camera.ApplyTransform(g);   // 切回场地坐标
-```
-
-当前 `pgvztool/hook.py` 中的 `Board.Draw` 钩子分两个阶段绘制：
-1. Camera Apply（场地坐标）→ 画植物/僵尸血量
-2. Camera Reset（屏幕坐标）→ 画轻松放置 UI、波数信息
-
-血量、冷却条、场地提示、轻松放置和 TAS UI 的绘制辅助函数位于
-`pgvztool/overlay.py`。`Board.Draw`、`SeedBank.Draw` 等挂钩声明及其调用顺序仍保留在
-`pgvztool/hook.py`；Camera 变换由钩子管理，辅助函数沿用调用时的坐标空间。
+`DrawZombieHpAll()` 直接扫描 `Board.mZombies`，绘制存活且有头的对象，包括魅惑僵尸。
+友方本体用绿色，额外的护具颜色用青色，与敌方的紫红色区分。「血量只显示精英怪」
+对敌我均按类型筛选。开启竖向血条时，屋顶及六行场景以六行格高限制长度，其余使用五行格高。
+脚本的 `IterAliveZombies()` 只枚举敌方。场地移除的敌我筛选见[GUI 协议](../../mod/internals/cheat-gui-protocol.md#场地移除)。
 
 ### 种子栏叠加绘制
 

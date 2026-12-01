@@ -1,6 +1,6 @@
 # 巨人投掷小鬼机制
 
-本文依据 PGvZ 1.2.6 的反编译代码，记录巨人僵尸触发投掷、创建空中小鬼、计算
+本文依据 PGvZ 1.4.3 的反编译源码，记录巨人僵尸触发投掷、创建空中小鬼、计算
 投掷轨迹以及小鬼落地的完整过程，并说明修改器如何让三叶草吹走空中小鬼。
 
 ## 投掷触发条件
@@ -47,7 +47,7 @@ distance = mPosX - 360 - BOARD_EXTRA_ROOM
 mVelZ = 0.5 * (distance / mVelX) * THOWN_ZOMBIE_GRAVITY
 ```
 
-PGvZ 1.2.6 中 `THOWN_ZOMBIE_GRAVITY` 为 0.05。由于屋顶场景允许 `distance` 为负，
+`THOWN_ZOMBIE_GRAVITY` 为 0.05。由于屋顶场景允许 `distance` 为负，
 小鬼的初始 `mVelZ` 不一定为正。
 
 ## 空中运动与落地

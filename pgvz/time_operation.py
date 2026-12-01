@@ -11,7 +11,7 @@ STANDARD_REFRESH_COUNTDOWN = 200
 
 def _UsesStandardZombieSpawning() -> bool:
     app = GetLawnApp()
-    if app.IsWhackAZombieLevel() or app.IsFinalBossLevel():
+    if app.IsWhackAZombieLevel() or app.IsFinalBossLevel() or app.IsCornRouletteLevel():
         return False
     if app.mGameMode in (
         Lawn.GameMode.ChallengeIce,

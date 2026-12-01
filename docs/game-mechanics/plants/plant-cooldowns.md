@@ -1,6 +1,6 @@
 # 植物冷却机制与冷却条绘制
 
-本文依据当前支持的 PGvZ 1.3.0、1.3.1 游戏源码，记录植物的各种冷却机制以及 PGvZ-TAS 修改器的绘制细节。下文的倒计时数值均以游戏帧为单位。
+本文依据 PGvZ 1.4.3 的反编译源码，记录植物的各种冷却机制以及 PGvZ-TAS 修改器的绘制细节。下文的倒计时数值均以游戏帧为单位。
 
 ## 植物状态冷却
 
@@ -23,17 +23,19 @@
 
 向日葵（`Sunflower`）、双子向日葵（`Twinsunflower`）、阳光菇（`Sunshroom`）、向日葵豌豆（`SunflowerPea`）和向日葵坚果（`SunflowerWallnut`）生产阳光；金盏花（`Marigold`）生产金币。六者都通过 `UpdateProductionPlant` 递减 `Plant.mLaunchCounter`，默认 `mLaunchRate` 均为 2500。创意关卡可以覆盖单株的 `mLaunchRate`。
 
-五种产阳光植物的首次 `mLaunchCounter` 在 `PlantInitialize` 中随机设为 300 至 `mLaunchRate / 2`；金盏花不属于 `MakesSun()`，首次随机值为 0 至 `mLaunchRate`。每次产出后，六者都将下一轮倒计时随机设为 `mLaunchRate - 150` 至 `mLaunchRate`。所以首次生产与后续生产都不一定从完整周期开始。向日葵豌豆还会依据同一倒计时的余数发射豌豆。
+五种产阳光植物的首次 `mLaunchCounter` 在 `PlantInitialize` 中随机设为 300 至 `mLaunchRate / 2`。金盏花的首次随机值为 0 至 `mLaunchRate`。触发生产时，六者都将下一轮倒计时随机设为 `mLaunchRate - 150` 至 `mLaunchRate`。金盏花进入 `MarigoldProducing`，使用独立的 190 帧状态倒计时等待掉落，期间 `mLaunchCounter` 不再递减。向日葵豌豆还会依据同一倒计时的余数发射豌豆。
 
 `Plant.IsInPlay()` 会排除禅境花园和智慧树；`UpdateProductionPlant` 还会排除“我是僵尸”（包括带 `CSIZombieLevel` 组件的创意关卡）、`Upsell`、`Intro` 和已掉落关卡奖励的场景。坚不可摧模式只在 `LastStandOnslaught` 阶段推进生产倒计时。
 
-阳光菇小形态和大形态均调用 `UpdateProductionPlant`；成长动画期间不调用，生产计时暂停。白天沉睡时，计时器也保持当前值。其 `mStateCountdown = 12000` 是成长时间，与生产冷却无关。金盏花在最后一波进入 `MarigoldEnding`，6000 帧后停止生产；届时 `mLaunchCounter` 可能仍有剩余。普通射手也使用 `mLaunchCounter`，但由 `UpdateShooter` 更新，不能仅凭字段名称判断为生产冷却。
+阳光菇小形态和大形态均调用 `UpdateProductionPlant`。成长动画期间生产计时暂停。白天沉睡时，计时器也保持当前值。其 `mStateCountdown = 12000` 是成长时间，与生产冷却无关。
+
+最后一波中，尚未进入 `MarigoldProducing` 或 `MarigoldEnding` 的金盏花会切到 `MarigoldEnding` 并设置 6000 帧状态倒计时。处于这两个状态且倒计时到期时，末波检查会直接返回，可能留下尚未用完的 `mLaunchCounter` 或待结算掉落。详见[金盏花生产机制](marigold-production.md)。普通射手也使用 `mLaunchCounter`，但由 `UpdateShooter` 更新，不能仅凭字段名称判断为生产冷却。
 
 ## 修改器实现细节
 
 “显示植物CD”读取状态冷却，但只覆盖玉米炮、大嘴花、超级大嘴花、土豆雷和磁力菇。磁力菇从 `MagnetshroomSucking` 起显示，分母固定为 1500。吸金磁的充能仅 200–300 帧，当前不绘制，以免频繁闪烁。玉米炮根据 `mTargetX` 选择 500 或 3000 作为分母。玉米炮、大嘴花、超级大嘴花和土豆雷的现有无冷却选项会在游戏更新前将对应的 `mStateCountdown` 置零，显示逻辑读取更新后的值。
 
-“显示阳光生产CD”读取上述六种生产植物的 `mLaunchCounter`，金盏花的产金币冷却也归入此开关。每株始终以自己的 `mLaunchRate` 为绘制分母，条长为 `mLaunchCounter / mLaunchRate`，直接体现游戏随机缩短的周期。显示判断复用 `IsInPlay()`、`IsIZombieLevel()` 等生产入口条件：游戏不会在某种关卡模式中推进生产时，不显示冻结的条；阳光菇成长和白天沉睡等临时暂停仍保留当前条长。金盏花停止生产后，即使倒计时尚未清零，也不再绘制。
+“显示阳光生产CD”读取上述六种生产植物的 `mLaunchCounter`，金盏花的产金币冷却也归入此开关。每株以自己的 `mLaunchRate` 为绘制分母，剩余值最多取 `mLaunchRate`，直接体现游戏随机缩短的周期。显示判断复用 `IsInPlay()`、`IsIZombieLevel()` 等生产入口条件：游戏不会在某种关卡模式中推进生产时，不显示冻结的条；阳光菇成长和白天沉睡等临时暂停仍保留当前条长。金盏花播放生产动画时显示暂停递减的下一轮计数。在 `MarigoldEnding` 且状态倒计时到期时，隐藏冷却条。
 
 两个开关都在 `Board.Draw` 的 `orig` 之后、Camera 场地变换之内绘制。剩余倒计时为蓝色，总长底色为深蓝色，外框为黑色；位置为植物的 `(mX + 10, mY + 40)`。血条位于 `mY + 50` 或 `mY + 60`，不会重叠。玉米炮宽 140 像素，其余宽 60 像素，条高均为 5 像素。禅境花园 `ChallengeZenGarden` 中的盆栽虽然也实例化为场上的 `Plant`，但不按普通战斗规则生产；此模式跳过冷却条绘制。
 

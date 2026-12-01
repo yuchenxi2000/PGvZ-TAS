@@ -123,8 +123,9 @@ SetGlobalSpeedExact(is_fast, factor)
 `SetGlobalSpeed(1)` 的实际效果是正常速度，但按照原转换规则会写入 `(True, 1)`，而不是
 同时关闭快慢速开关。
 
-游戏内置的 `ZBCheatDialog.ChangeGameSpeed()` 也使用这套全局变量，提供 `1/4、1/2、1、2、
-3、4、5、10` 倍等固定选项。
+游戏内置的 `ZBCheatDialog.ChangeGameSpeed()` 也使用这套全局变量。1.4.3 的面板只添加
+`1/4、1/2、1` 三个按钮，事件处理仍包含 `2、3、4、5、10` 倍的分支。
+详见[内置作弊菜单](built-in-cheat-menu.md#速度控制)。
 
 ## 关卡内分数速度
 

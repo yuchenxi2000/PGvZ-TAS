@@ -1,8 +1,8 @@
 # 阳光余额与上限
 
-本文依据本地 PGvZ 1.3.2 反编译源码，记录阳光余额、正常收集上限和修改器的限制。
-未核对 1.3.0、1.3.1、1.3.3、1.3.4 的对应实现。用户已实测直接挂钩
-`Board.AddSunMoney(int)` 受内联影响，而挂钩 `Coin.ScoreCoin()` 有效；下文其余机制依据静态源码。
+本文依据 PGvZ 1.4.3 的反编译源码，记录阳光余额、正常收集上限和修改器的限制。
+旧版实测发现直接挂钩 `Board.AddSunMoney(int)` 受内联影响，而 `Coin.ScoreCoin()` 的钩子有效，
+当前修改器沿用后者。
 
 ## 正常增加阳光的上限
 
@@ -64,7 +64,7 @@ C# `int` 的最大值是 `2147483647`，这是存储类型边界，不是可安�
 
 ## `Coin.ScoreCoin` 的覆盖范围
 
-它不是所有阳光增减的统一入口。核对本地 1.3.2 源码中的 `mSunMoney` 写入与
+它不是所有阳光增减的统一入口。核对 1.4.3 源码中的 `mSunMoney` 写入与
 `AddSunMoney`、`TakeSunMoney` 调用后，各路径如下：
 
 | 路径 | 是否经过 `ScoreCoin` | 当前开关的效果 |
@@ -84,15 +84,13 @@ C# `int` 的最大值是 `2147483647`，这是存储类型边界，不是可安�
 
 ## 源码导航
 
-本次核对的本地源码位于 `PGvZ-Mac/src/Lawn/`，下列路径相对此目录：
-
 | 文件 | 重点 |
 |---|---|
 | `Lawn/Board.cs` | `mSunMoney`、单参数及四参数 `AddSunMoney`、`TakeSunMoney`、`CanTakeSunMoney`、初始阳光赋值 |
 | `Lawn/Coin.cs` | `GetSunValue`、`ScoreCoin` |
 | `Lawn/SeedBank.cs` | `DrawSun` |
 | `Lawn/LawnApp.cs` | `ToString(int)` 仅缓存整数的字符串形式 |
-| `Lawn/Creative/CSLevelProperty.cs` | `StartingSun` 的读取 |
+| `Lawn.Creative/CSLevelProperty.cs` | `StartingSun` 的读取 |
 
 `Board.mMaxSunPlants` 是在 `AddPlant()` 后采样的向日葵与阳光菇数量历史峰值，
 与阳光余额上限无关；统计盲区及其与实时计数的区别见[产阳光植物数量统计](../plants/sun-plant-counts.md)。

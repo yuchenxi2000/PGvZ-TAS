@@ -1,10 +1,7 @@
 # 僵尸种子包 flag 与内部调用边界
 
-本文依据 PGvZ 1.3.0、1.3.1 反编译代码，并与 1.2.6 对比，记录
-`Lawn.SeedType.ZombieCardFlag` 和 `Lawn.SeedType.MindControlledCardFlag` 的表示方式、
-原生放置路径、1.3.1 对 `SeedType.None` 误判的修复，以及 PGvZ-TAS/PGvZTool
-调用相关内部方法时的安全边界。
-第 5 节另核对了 PGvZ 1.4.3 的卡槽费用路径。
+本文依据 PGvZ 1.4.3 的反编译源码核对普通和魅惑僵尸卡的运行时编码、原生放置路径及
+PGvZ-TAS 的调用边界。保留 1.3.0 至 1.3.1 的 `SeedType.None` 修复记录。
 
 ## 1. 结论
 
@@ -44,7 +41,7 @@ placer.PlantOnBoard
 
 `Plant.GetPlantDefinition` 明确要求 `0 <= SeedType < SeedTypeCount`。带 flag 的值至少为
 `0x20000000`，会被当作植物定义数组下标，最终越界。旧式我是僵尸卡
-`ZombieNormal`～`ZombieImp`（72～86）同样不能传给 `Board.AddPlant`。
+`ZombieNormal`～`ZombieImp`（1.4.3 中为 76～90）同样不能传给 `Board.AddPlant`。
 
 ## 2. 编码、识别与转换
 
@@ -53,20 +50,20 @@ placer.PlantOnBoard
 `Challenge.IsZombieSeedType` 先检查两个 flag，再兼容旧式我是僵尸卡枚举。
 `Challenge.IZombieSeedTypeToZombieType` 按以下顺序解码：
 
-1. 在 1.3.1 中，若值为 `SeedType.None`，直接返回 `ZombieType.Invalid`；
+1. 若值为 `SeedType.None`，直接返回 `ZombieType.Invalid`；
 2. 如果有 `MindControlledCardFlag`，清除该位并返回剩余值对应的 `ZombieType`；
 3. 否则如果有 `ZombieCardFlag`，清除该位并返回对应的 `ZombieType`；
 4. 否则使用旧式 `ZombieNormal`～`ZombieImp` 到 `ZombieType` 的固定映射。
 
-两个 flag 必须互斥。若同时设置，第一步只会清除魅惑位，普通僵尸卡位仍留在结果中，
+两个 flag 必须互斥。若同时设置，解码只会清除魅惑位，普通僵尸卡位仍留在结果中，
 得到无效的 `ZombieType`。
 
 除 `None` 特例外，这两个判断仍只检测位是否存在，不校验剩余值是否合法。尤其
 `SeedType.None == -1` 的所有二进制位均为 1，在 1.3.0 中会被误判为魅惑僵尸卡；
 `IZombieSeedTypeToZombieType(None)` 也会得到数值为 `-1073741825` 的无效枚举，而不是
 `ZombieType.Invalid`。1.3.1 在两个方法开头显式排除 `None`，分别返回 `false` 和
-`ZombieType.Invalid`。调用者在 1.3.1 中不再需要为 `None` 单独防护，但仍应保证其他
-带 flag 值的低位确实是有效的 `ZombieType`。
+`ZombieType.Invalid`。1.4.3 保留这两个检查，调用者仍须保证其他带 flag 值的低位是有效的
+`ZombieType`。
 
 ### 2.2 创意关卡稳定编号
 
@@ -79,8 +76,8 @@ placer.PlantOnBoard
 读取后才会转换成上述高位 flag。创意关卡 JSON 不应直接写运行时的
 `0x20000000 | ZombieType` 数值。
 
-1.3.1 的 `SeedTypeConvertor.ToInt` 在按 flag 转换前新增了 `SeedType.None` 判断，明确返回
-`-1`。在 1.3.0 的现有转换表中，`None` 虽然先被误当作魅惑僵尸卡，但其低位对应的无效
+1.4.3 的 `SeedTypeConvertor.ToInt` 在按 flag 转换前判断 `SeedType.None` 并返回 `-1`。
+这个判断自 1.3.1 加入。在 1.3.0 的现有转换表中，`None` 虽然先被误当作魅惑僵尸卡，但其低位对应的无效
 `ZombieType` 最终也会查表失败并返回 `-1`，所以这里主要是消除错误的中间语义和防止转换表
 扩展后产生意外结果，当前可观察的 JSON 编号没有变化。
 
@@ -93,7 +90,7 @@ placer.PlantOnBoard
 `ZombieType`，`Enum.GetName` 返回空值，最终将 `None` 写成只有一个减号的 `"-"`。
 读取该名称时，僵尸枚举解析会抛出异常，再由外层同步逻辑回退到 `SeedTypeSaver` 的默认值
 `None`，所以通常仍能往返，但存档枚举表包含畸形名称并依赖异常恢复。1.3.1 先判断
-`e == SeedType.None`，改由基础枚举保存器写出并读取正常名称 `"None"`。1.3.1 仍可通过
+`e == SeedType.None`，改由基础枚举保存器写出并读取正常名称 `"None"`。1.4.3 保留此逻辑。1.3.1 仍可通过
 回退逻辑读取 1.3.0 的 `"-"`，1.3.0 也能按普通枚举名称读取 1.3.1 的 `"None"`。
 
 但旧的逐对象 `LoadFromFile` 路径仍有 `SeedTypeLegacy.FromInt` 调用。该函数把读出的整数
@@ -101,7 +98,7 @@ placer.PlantOnBoard
 `Challenge.mLastConveyorSeedType` 的这些旧加载路径无法读取高位 flag。当前同步存档路径有
 `SeedTypeSaver` 支持，但若复用旧序列化接口，需要单独验证。
 
-## 3. 1.3.x 原生支持链路
+## 3. 原生卡片流程
 
 给 `SeedPacket` 或 `Coin.mUsableSeedType` 设置僵尸卡后，原生交互链如下：
 
@@ -117,7 +114,7 @@ SeedPacket.MouseDown / Coin.MouseDown
   -> 魅惑卡额外调用 Zombie.StartMindControlled
 ```
 
-1.3.0 为这条链路补齐了以下行为：
+1.4.3 中各入口的行为如下：
 
 | 方法 | flag 相关行为 |
 |---|---|
@@ -147,7 +144,7 @@ SeedPacket.MouseDown / Coin.MouseDown
 ```
 
 在 1.3.0 中最后一步错误返回 `true`，随后进入 `IZombieMouseDownWithZombie`，尝试把
-`None` 转成僵尸并执行僵尸放置，而不是正常移动花园植物。1.3.1 返回 `false`，流程继续执行
+`None` 转成僵尸并执行僵尸放置，而不是正常移动花园植物。1.3.1 起返回 `false`，1.4.3 仍会继续执行
 普通植物的落点和花园移动逻辑。修复位于通用僵尸卡识别函数，因此也消除了其他光标或空卡槽
 把 `None` 误分流到僵尸绘制、预览、费用和放置路径的可能性。
 
@@ -191,8 +188,7 @@ Python 端构造组合枚举；不要把所有组合硬编码成不存在的 `Se
 
 ## 5. 原生费用表的不完整支持
 
-`Plant.GetCost` 虽然在 1.3.0 中增加了带两个 flag 的 case，但只覆盖旧式我是僵尸卡对应的
-15 种僵尸：
+1.4.3 的 `Plant.GetCost` 对两种 flag 卡只覆盖旧式我是僵尸卡对应的 15 种僵尸：
 
 ```text
 Normal, TrafficCone, Polevaulter, Pail, Ladder,
@@ -207,9 +203,9 @@ Zamboni, Pogo, Dancer, Gargantuar, Imp
 `Board.GetCurrentPlantCost`，`SeedPacket.CanPickUp` 和 `MouseDown` 也会再次取费用。因此给
 卡槽设置一张不在上述列表内的僵尸卡后，可能立刻在绘制阶段报错。
 
-PGvZ 1.4.3 实测确认此问题仍存在。旗帜僵尸卡（`20001`）和魅惑旗帜僵尸卡（`30001`）
-调用 `Board.GetCurrentPlantCost` 时均抛出数组越界异常。费用查询会将带 flag 的值传入
-`Plant.GetPlantDefinition`，并用它索引植物定义数组。
+PGvZ 1.4.3 的实测使用了旗帜僵尸卡（JSON 编号 `20001`）和魅惑旗帜僵尸卡（JSON 编号
+`30001`）。转换器分别将其解码为运行时值 `0x20000001`、`0x40000001`。用这两个运行时值查询
+`Board.GetCurrentPlantCost` 均抛出数组越界异常，因为 `Plant.GetPlantDefinition` 把它们用作植物定义数组的下标。
 
 `CoinType.UsableSeedPacket` 不走这套费用查询：掉落物绘制时关闭费用显示，拾取后光标类型是
 `PlantFromUsableCoin`，`IZombieMouseDownWithZombie` 也只对 `PlantFromBank` 扣费。因此可用
@@ -240,17 +236,16 @@ PGvZ 1.4.3 实测确认此问题仍存在。旗帜僵尸卡（`20001`）和魅�
 
 ## 7. 反编译源码导航
 
-本结论主要来自同级 `PGvZ-decompilation-1.3.0` 和
-`PGvZ-decompilation-1.3.1` 目录；1.3.1 相关修复集中在下表标注的三个文件：
+以下为 `PGvZ-decompilation-1.4.3` 的源码入口。历史修复对照了 1.3.0 和 1.3.1。
 
 | 文件 | 重点方法 |
 |---|---|
 | `Lawn/SeedType.cs` | 两个 flag 的数值 |
-| `Lawn/Challenge.cs` | `IsZombieSeedType`、`IZombieSeedTypeToZombieType` 的 1.3.1 `None` 防护，以及 `CanPlantAt`、`IZombieMouseDownWithZombie`、`IZombiePlaceZombie` |
+| `Lawn/Challenge.cs` | `IsZombieSeedType`、`IZombieSeedTypeToZombieType` 的 `None` 防护，以及 `CanPlantAt`、`IZombieMouseDownWithZombie`、`IZombiePlaceZombie` |
 | `Lawn/Board.cs` | `CanPlantAt`、`MouseUpWithPlant`、`AddPlant`、`NewPlant`、`GetCurrentPlantCost` |
 | `Lawn/Plant.cs` | `PlantInitialize`、`GetPlantDefinition`、`GetCost`、`GetRefreshTime`、`DrawSeedType` |
 | `Lawn/SeedPacket.cs` | 卡片绘制、名称、费用、拾取和 `SetPacketType` |
 | `Lawn/CursorObject.cs`、`Lawn/CursorPreview.cs` | 光标与落点预览 |
-| `Lawn/SeedTypeConvertor.cs` | 创意关卡 20000/30000 编码及 1.3.1 的 `None -> -1` 防护 |
-| `Lawn/GlobalMembersSaveGame.cs` | `SeedTypeSaver` 的 `+`/`-` 名称格式及 1.3.1 的 `None` 正常名称 |
+| `Lawn/SeedTypeConvertor.cs` | 创意关卡 20000/30000 编码及 `None -> -1` 防护 |
+| `Lawn/GlobalMembersSaveGame.cs` | `SeedTypeSaver` 的 `+`/`-` 名称格式及 `None` 的正常名称 |
 | `Lawn/SeedTypeLegacy.cs` | 旧加载路径的数组下标限制 |

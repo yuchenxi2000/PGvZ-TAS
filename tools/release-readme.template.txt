@@ -112,7 +112,7 @@ pause = Enter
    仍然打不开时，按下方“使用调试入口”操作，重点查看 HTTP 状态。
 
 3. 网页一直初始化、重连或显示「连接错误」
-   显示「正在初始化修改器...」时，切回游戏等待加载完成，再回网页。
+   显示「初始化中，请切回游戏」时，可切回游戏等待首次状态同步。Windows 上关闭「后台运行」也能完成初始化，普通游戏操作会等到常规更新恢复后执行。
    显示「正在重连，3秒后重试...」时，确认游戏仍在运行。网页会自动尝试恢复连接。
    显示「连接错误」时，查看「执行结果」中的具体错误。在当前修改器地址后加 /api/status 也可检查后台加载结果，ready 为 false 表示还在加载，error 非空时可查看错误。
    显示「当前游戏版本不受支持」时，核对页眉的游戏版本和发布包标注的适用版本。
@@ -320,7 +320,7 @@ Project source: https://github.com/yuchenxi2000/PGvZ-TAS
    If the page still cannot open, follow “Using the Debug Entry” below and inspect the HTTP status.
 
 3. The page keeps initializing or reconnecting, or reports “Connection error”
-   If the header shows “Initializing the mod...”, switch back to the game and let it finish loading, then return to the page.
+   If the header shows “Initializing. Please switch back to the game.”, you can switch back to let the first sync finish. On Windows, initial sync also works with “Run In Background” off. Regular actions wait until normal game updates resume.
    If it shows “Reconnecting, retrying in 3s...”, check that the game is still running. The page retries automatically.
    If it shows “Connection error”, check “Result” for the full error. You can also append /api/status to the active modifier address. A ready value of false means loading is still in progress. The error field shows any loading error.
    If the page shows “Unsupported Game Version”, compare the game version in the header with the version supported by the release package.

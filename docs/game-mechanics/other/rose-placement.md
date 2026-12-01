@@ -1,6 +1,6 @@
 # 萝丝（钉耙）的选用与放置
 
-在游戏代码中，萝丝的选卡按钮叫 `mRoseButton`，库存对应 `StoreItem.STORE_ITEM_RAKE`，场上的物件类型是 `GridItemType.Rake`。以下流程见本地 PGvZ 1.3.0、1.3.1 源码及已安装的 1.3.2 程序。
+在游戏代码中，萝丝的选卡按钮叫 `mRoseButton`，库存对应 `StoreItem.STORE_ITEM_RAKE`，场上的物件类型是 `GridItemType.Rake`。以下流程依据 PGvZ 1.4.3 的反编译源码核对。
 
 ## 原版禁用范围
 

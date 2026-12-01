@@ -9,7 +9,8 @@ Tool-Assisted Superplay framework and cheat mod for "PlantGirls vs. Zombies" (PG
 The mod has its own version number and supports only the latest game versions declared in `pgvz/version.py`; do not add backward-compatibility paths for older game versions.
 
 - Record every unreleased change in the top `[unreleased]` section of `CHANGELOG.md`. Create that section before the newest released version section only when recording the first change for the next version; do not keep an empty placeholder after a release.
-- Keep the reference links at the end of `CHANGELOG.md` synchronized with its sections. Include an `[unreleased]` link only while that section exists, comparing the latest release tag with `HEAD`. Every released version section must have its corresponding release link.
+- Keep the reference links at the end of `CHANGELOG.md` synchronized with its sections. Every released version section must link to `/releases/tag/<tag>` using the exact tag published on GitHub, including any `v` prefix present on that tag.
+- Include an `[unreleased]` link only while that section exists. Use `/compare/<latest-release-tag>...main` so the comparison follows the latest commit pushed to `main`. Use the exact GitHub release tag as the base, for example `/compare/1.18.2...main`.
 - Do not update the mod version for ordinary unreleased changes. When publishing a new version, rename the current `[unreleased]` section to `[<version>] - <date>`, update `MOD_VERSION` in `pgvz/version.py` to the same version, and replace the `[unreleased]` comparison link with the new version's release link. Leave neither an `[unreleased]` section nor its link in the release commit. Recreate both when recording a subsequent change for the next version.
 
 ### Documentation and reverse engineering
@@ -40,6 +41,6 @@ The game scans only top-level `mods/*.py` files. Package directories are not aut
 - Put cheat-mod `@HookTo` functions in `pgvztool/hook.py`. The framework driver hooks in `pgvz/__init__.py` are the intentional exception. Before changing a hook, inspect the current decompiled caller and the [hooking guide](docs/mod/user-guide/scripting.md#6-挂钩游戏方法); small methods may be inlined.
 - Before changing overlays or coordinate conversions, read [the rendering and coordinate-system document](docs/game-mechanics/other/rendering.md).
 - Before changing WebSocket messages, client sessions, synchronization, persistence, or cheat toggles, read [the GUI protocol](docs/mod/internals/cheat-gui-protocol.md). Keep all user-facing option labels in both Chinese and English.
-- Before changing script scheduling or time operations, read [the scripting guide](docs/mod/user-guide/scripting.md) and, where relevant, [the zombie-spawning timing document](docs/game-mechanics/levels/zombie-spawning.md).
+- Before changing script scheduling or time operations, read [the scripting guide](docs/mod/user-guide/scripting.md) and [the wave timing implementation](docs/mod/internals/wave-timing.md). For game-side timing, see [the zombie spawning rules](docs/game-mechanics/levels/zombie-spawning.md).
 - Before changing global or Board-local speed control, read [the speed-control document](docs/game-mechanics/other/speed-control.md).
 - Before changing TAS save/undo/redo behavior, read [the TAS document](docs/mod/internals/tas.md).

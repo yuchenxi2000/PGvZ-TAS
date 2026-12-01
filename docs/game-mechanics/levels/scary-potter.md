@@ -1,6 +1,6 @@
 # 砸罐子的鼠标交互、锤击动画与普通关卡开罐
 
-本文依据 PGvZ 1.3.0 的反编译记录，并核对本地 PGvZ 1.3.2 源码，记录鼠标砸罐子时的命中、动画和开罐调用链。
+本文依据 PGvZ 1.4.3 的反编译源码，记录鼠标砸罐子时的命中、动画和开罐调用链。
 
 ## 原生调用链
 
@@ -29,7 +29,7 @@
 
 ## 普通关卡为什么不能砸罐子
 
-PGvZ 1.3.2 有三处以 `IsScaryPotterLevel()` 限定的入口：
+PGvZ 1.4.3 有三处以 `IsScaryPotterLevel()` 限定的入口：
 
 - `Board.MouseHitTest` 只在砸罐子关卡中返回 `GameObjectType.ScaryPot`。
 - `Challenge.MouseDown` 只在砸罐子关卡中调用 `ScaryPotterMalletPot`。
@@ -56,9 +56,6 @@ PGvZ 1.3.2 有三处以 `IsScaryPotterLevel()` 限定的入口：
 其他结算路径不受影响。
 
 ## 反编译源码导航
-
-本次核对目录：`/Users/ycx/Documents/ChatGPT/PGvZ-Mac/src/Lawn/`，
-`Lawn/LawnApp.cs` 的 `AppVersionNumber` 为 `PGvZ 1.3.2`。
 
 - `Lawn/Board.cs` 的 `Board.MouseHitTest`
 - `Lawn/Challenge.cs` 的 `Challenge.MouseDown`

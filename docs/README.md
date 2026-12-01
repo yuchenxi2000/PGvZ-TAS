@@ -3,8 +3,8 @@
 | 文件夹 | 内容 |
 |---|---|
 | [mod/user-guide/](mod/user-guide/) | 修改器安装、使用、快捷键配置和脚本编写。 |
-| [mod/internals/](mod/internals/) | 修改器通信、[主界面按钮](mod/internals/main-menu-button.md)、输入适配、TAS 存读档、[发布打包](mod/internals/release-packaging.md)及故障修复的内部实现。 |
+| [mod/internals/](mod/internals/) | 修改器通信、[波次时间操作](mod/internals/wave-timing.md)、[主界面按钮](mod/internals/main-menu-button.md)、输入适配、TAS 存读档、[发布打包](mod/internals/release-packaging.md)及故障修复的内部实现。 |
 | [game-mechanics/plants/](game-mechanics/plants/) | 植物攻击、冷却、特殊能力及种植规则。 |
 | [game-mechanics/zombies/](game-mechanics/zombies/) | 僵尸行为、特殊能力及类型表示。 |
-| [game-mechanics/levels/](game-mechanics/levels/) | 关卡流程、出怪波次、[背景音乐](game-mechanics/levels/level-music.md)、结算及小游戏机制。 |
-| [game-mechanics/other/](game-mechanics/other/) | 子弹、[拖尾](game-mechanics/other/trail-holder-capacity-crash.md)、渲染、坐标、[场景与地形](game-mechanics/other/background-and-terrain.md)、速度、[战斗界面道具布局](game-mechanics/other/combat-tool-layout.md)、[键盘彩蛋口令](game-mechanics/other/keyboard-easter-eggs.md)、[内置作弊菜单](game-mechanics/other/built-in-cheat-menu.md)及[存档格式](game-mechanics/other/save-format.md)等通用机制。 |
+| [game-mechanics/levels/](game-mechanics/levels/) | 关卡流程、[僵尸波次刷新](game-mechanics/levels/zombie-spawning.md)、[背景音乐](game-mechanics/levels/level-music.md)、结算及小游戏机制。 |
+| [game-mechanics/other/](game-mechanics/other/) | 子弹、[拖尾](game-mechanics/other/trail-holder-capacity-crash.md)、渲染、[图鉴立绘遮挡](game-mechanics/other/almanac-portrait-censorship.md)、坐标、[场景与地形](game-mechanics/other/background-and-terrain.md)、速度、[战斗界面道具布局](game-mechanics/other/combat-tool-layout.md)、[键盘彩蛋口令](game-mechanics/other/keyboard-easter-eggs.md)、[内置作弊菜单](game-mechanics/other/built-in-cheat-menu.md)及[存档格式](game-mechanics/other/save-format.md)等通用机制。 |

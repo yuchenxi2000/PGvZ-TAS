@@ -27,7 +27,8 @@ PGvZ-TAS 只支持项目声明的最新游戏版本。PGvZ 与原版 PvZ 的关�
 ### 1. 脚本文件模板
 
 游戏使用 IronPython 运行模组。桌面版脚本应先把 IronPython 标准库和 `mods/` 加入
-模块搜索路径，然后分别导入游戏类型和 PGvZ-TAS API：
+模块搜索路径，然后在游戏初始化完成后分别导入游戏类型和 PGvZ-TAS API。下面的模板
+适合放在显式导入的模块中，编写顶层启动脚本前请先阅读[加载时机](#1-脚本加载时机)。
 
 ```python
 import sys
@@ -104,8 +105,8 @@ script_demo = script_manager.Register(
 - `Prejudge(t, wave)` 和 `Until(t)` 的 `t` 都以目标波实际刷新点为 0；负数表示刷新前，
   正数表示刷新后。
 
-坐标系统的完整说明见[坐标与绘制](../../game-mechanics/other/rendering.md)。波次刷新点的来源和支持范围见
-[僵尸波次刷新机制](../../game-mechanics/levels/zombie-spawning.md)。
+坐标系统的完整说明见[坐标与绘制](../../game-mechanics/other/rendering.md)。游戏倒计时见[僵尸波次刷新机制](../../game-mechanics/levels/zombie-spawning.md)，框架对刷新点的
+记录与支持范围见[波次时间操作实现](../internals/wave-timing.md)。
 
 ## 二、脚本如何运行
 
@@ -241,7 +242,7 @@ helper_script = script_manager.RunInThread(HelperScript)
 | `SUPPORTED_GAME_VERSIONS` | 当前支持的 PGvZ 游戏版本元组。 |
 | `__version__` | `PROJECT_VERSION` 的标准模块别名。 |
 | `__supported_game_versions__` | `SUPPORTED_GAME_VERSIONS` 的标准模块别名。 |
-| `__game_version__` | 游戏版本，从 `Lawn.LawnApp.AppVersionNumber` 字符串提取，比如原字符串 `"PGvZ 1.3.2"` 对应游戏版本 `"1.3.2"`。 |
+| `__game_version__` | 游戏版本，从 `Lawn.LawnApp.AppVersionNumber` 字符串提取，比如原字符串 `"PGvZ 1.4.3"` 对应游戏版本 `"1.4.3"`。 |
 
 ### 2. 速度控制
 
@@ -340,7 +341,7 @@ yield from SelectCards(
 
 当前实现通过运行时观察游戏的标准僵尸刷新流程记录刷新点，支持 20 波以上关卡和实际
 旗帜波，但不支持由挑战逻辑完全接管刷新的关卡。完整范围见
-[僵尸波次刷新机制](../../game-mechanics/levels/zombie-spawning.md)。
+[波次时间操作实现](../internals/wave-timing.md)。
 
 #### `Until(t)`
 
@@ -525,39 +526,40 @@ auto_collector.On()
 
 ## 四、脚本运行
 
-### 1. 作为独立模组自动加载
+### 1. 脚本加载时机
 
-把 `.py` 文件直接放在游戏的 `mods/` 目录。游戏启动时会扫描并执行 `mods/` 下的 `.py`
-文件。
+游戏启动时执行 `mods/` 顶层的 `.py` 文件，目录中的 Python 模块需要显式导入。
+启动扫描早于游戏场地常量初始化。顶层脚本若立即导入 `pgvz`，可能提前初始化
+`Board`，进入墓碑关卡时触发数组越界。将依赖 `pgvz` 的脚本放在包中，等游戏主界面
+出现且修改器页眉显示「可操作」后再导入。自行编写自动加载入口时，需像正式入口
+一样等待 `gSexyAppBase.mLoadingThreadStarted`；实际游戏操作仍应在主线程执行。
 
-游戏不会自动扫描 Python 包目录中的模块。把脚本放进带 `__init__.py` 的文件夹后，还需
-显式导入该包或其中的模块。
-
-Android 会限制应用启动阶段耗时；自动加载的独立 `.py` 文件过多可能导致启动超时。
-安装和加载机制详见[安装说明](install.md)。
+详见[安装说明](install.md)和[启动时序](../internals/startup-board-static-initialization.md)。
 
 ### 2. 运行时从修改器加载
 
-可以把脚本组织为 `mods/scripts/` 包，在网页「调试」页的「输入 Python 代码」卡片输入导入语句，再点击「发送代码」。
+把仓库的 `scripts/` 目录复制到 `mods/scripts/`。在游戏主界面打开修改器，等页眉
+显示「可操作」，然后在「调试」页的「输入 Python 代码」卡片发送：
 
 ```python
-import scripts.pe12
+from scripts import script_pe12
 ```
 
-导入仓库提供的全部示例：
+首次导入 `scripts` 包时，`__init__.py` 会注册整包示例。这条语句只把
+`script_pe12` 绑定到当前调试作用域。若要在同一作用域操作全部示例，可以用
+`from scripts import *`。Python 缓存已导入的模块，重复导入通常不会重复注册。
 
-```python
-from scripts import *
-```
-
-模块首次导入时会执行顶层的 `script_manager.Register(...)`。Python 会缓存已经导入的
-模块，重复执行同一条 `import` 通常不会重复注册。
+普通生成器应在进入目标关卡前注册，由框架在新一轮脚本初始化时启动。如果在关卡内
+首次导入，已进入调度循环的关卡不会自动启动新注册的普通生成器，可退出并重新进入后
+使用。在主线程脚本中临时插入任务可使用 `RunInThread()`。
 
 ### 3. 停用和卸载
 
-假设模块导出了 `script_pe12`：
+沿用上节已导入的 `script_pe12`。卸载时还需要 `script_manager`：
 
 ```python
+from pgvz import script_manager
+
 script_pe12.Off()                         # 暂停
 script_pe12.On()                          # 恢复
 script_manager.Unregister(script_pe12)    # 卸载
@@ -780,7 +782,7 @@ def MainScript():
 - 生存模式在合适时机调用 `SurvivalBackupGame`；
 - 普通关卡尽量在关卡结束后退出，生存模式尽量回到选卡界面后退出。
 
-详细限制和恢复策略见[僵尸波次刷新机制与时间操作实现](../../game-mechanics/levels/zombie-spawning.md)。
+详细限制和恢复策略见[波次时间操作实现](../internals/wave-timing.md)。
 
 ### 4. 使用类型存根和反编译结果
 
@@ -855,7 +857,7 @@ hook = MonoMod.RuntimeDetour.Hook(method, invoke, callback)
 - [PGvZ 与 PvZ 的异同](../../game-mechanics/other/pgvz-vs-pvz.md)
 - [游戏速度控制机制](../../game-mechanics/other/speed-control.md)
 - [关卡入场动画与自动跳过](../../game-mechanics/levels/level-intro.md)
-- [僵尸波次刷新机制与时间操作实现](../../game-mechanics/levels/zombie-spawning.md)
+- [波次时间操作实现](../internals/wave-timing.md)
 - [僵王火球与冰球机制](../../game-mechanics/zombies/boss-balls.md)
 - [普通子弹机制](../../game-mechanics/other/projectiles.md)
 - [坐标系统与绘制](../../game-mechanics/other/rendering.md)

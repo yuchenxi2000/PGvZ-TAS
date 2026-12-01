@@ -39,9 +39,9 @@ The screenshot shows the PC controls for Easy Place and TAS.
 
 ## Scripting
 
-The `pgvz` module provides a complete scripting framework including card selection, timing control, cob cannon management, and script scheduling. Scripts are written as generator functions and registered with `script_manager` to run alongside game frames.
+The `pgvz` module provides a complete scripting framework including card selection, timing control, cob cannon management, and script scheduling. Use generators for timed sequences or ordinary functions for per-frame checks. Register either kind with `script_manager`.
 
-See [docs/mod/user-guide/scripting.md](docs/mod/user-guide/scripting.md) (Chinese) for scripting guides and tutorials.
+See the [scripting guide](docs/mod/user-guide/scripting.md) and the [local and online level format](docs/game-mechanics/levels/creative-levels.md) (Chinese).
 
 ## License
 

@@ -43,6 +43,12 @@
 
 创意关卡可通过 `LevelProperty.MusicType` 覆盖上述默认选曲。省略、`null` 或负数沿用默认选曲，`0` 静音。`1` 至 `5` 对应白天、黑夜、泳池、雾夜和屋顶，`6` 至 `12` 依次为选卡、主菜单、禅境花园、Cerebrawl、Loonboon、Ultimate Battle、Brainiac Maniac，`2000` 为 `FinalBoss2`。
 
+### 修改器即时点播
+
+在网页「关卡与显示」的「背景音乐」中可选择 14 首游戏内置曲目并点击「立即播放」。
+游戏音乐就绪且未被禁用时，主菜单和关卡内均可使用。该动作只改变即时播放的曲目。
+之后的原生选曲仍会照常执行，创意关卡继续使用原有的 `LevelProperty.MusicType`。
+
 ### 替换音乐
 
 - Windows 安装包中的 `Content/music/*.xnb` 由 `SongReader` 读取，引用同目录的同名 `.ogg`。关闭游戏后，可备份原 `.ogg`，保留 `.xnb`，用同名 Ogg Vorbis 文件替换对应独立音频，再重新启动游戏。文件替换会影响所有引用该曲目的界面。

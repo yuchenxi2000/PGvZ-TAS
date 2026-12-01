@@ -1,6 +1,6 @@
 # 巧克力数量的存储与上限
 
-本文依据当前支持的 PGvZ 1.3.0、1.3.1 反编译代码，记录 `Lawn.StoreItem.STORE_ITEM_CHOCOLATE` 的库存编码。
+本文依据 PGvZ 1.4.3 的反编译源码，记录 `Lawn.StoreItem.STORE_ITEM_CHOCOLATE` 的库存编码。
 
 ## 数量编码
 

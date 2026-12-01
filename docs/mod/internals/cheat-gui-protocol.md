@@ -192,7 +192,7 @@ PC 的恢复设置只在每个游戏进程的首个成功连接时应用，手�
 {
   "action": "sync",
   "revision": 1,
-  "modVersion": "1.18.0",
+  "modVersion": "1.18.3",
   "gameVersion": "1.4.3",
   "state": {
     "cheat": {"freePlant": false, "autoCollect": true, "noCooldown": false},
@@ -266,6 +266,13 @@ PGvZ-TAS 在模组导入时安装 `ZBCheatDialog` 的 IL 钩子。复选框 5（
 `sendAction('getLineup')` 在主线程调用 `cheat_actions.GetLineup()`，返回布阵码字符串。
 `sendAction('applyLineup', { code })` 调用 `cheat_actions.LineUpOnBoard(code)`。
 前端不访问 `Board`，也不构造包含用户输入的 Python 表达式。
+
+### 场地移除
+
+「杀死僵尸」和「杀死僵尸（敌方）」共用 `removeZombies` 动作，分别传入
+`{ enemyOnly: false }` 和 `{ enemyOnly: true }`。分发器在主线程调用
+`Placer.RemoveZombieOnBoard()`。两者都只处理存活且有头的僵尸，并调用 `DieNoLoot(False)`。
+仅移除敌方时，根据 `mMindControlled` 保留魅惑僵尸。
 
 ### 地形编辑
 
@@ -377,7 +384,7 @@ def xxx(self, value):
 `createCheatOptions(savedCheatState, isMobile)` 在生成完整 `optionConfig` 后按平台过滤显示
 分组：手机端隐藏不起作用的“后台运行”，电脑端隐藏原生没有遮挡的“去除立绘遮挡”。
 隐藏不移除同步字段。“去除立绘遮挡”属于“常用修改”，前后端均默认开启；手机首次连接
-仍拉取游戏当前选项，PC 已保存的显式选项值仍按原有恢复规则处理。
+仍拉取游戏当前选项，PC 已保存的显式选项值仍按原有恢复规则处理。原生平台和立绘范围见[图鉴立绘遮挡](../../game-mechanics/other/almanac-portrait-censorship.md)。
 
 ### 3. 通信流程
 

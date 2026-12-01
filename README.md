@@ -39,11 +39,11 @@ mods 目录位置：
 
 ## 脚本编写
 
-`pgvz` 模块提供完整的脚本框架，包括选卡、时间控制、炮管理、脚本调度等。脚本用生成器函数编写，注册到 `script_manager` 后随游戏帧自动运行。
+`pgvz` 模块提供完整的脚本框架，包括选卡、时间控制、炮管理、脚本调度等。脚本可使用生成器安排时序，也可用普通函数逐帧检查场面。两种脚本都通过 `script_manager` 注册。
 
 脚本编写与使用详见 [docs/mod/user-guide/scripting.md](docs/mod/user-guide/scripting.md)。
 
-游戏 v1.3.0 的本地 DIY 关卡、在线关卡缓存、JSON 组件格式及运行机制见
+本地 DIY 关卡、在线关卡缓存、JSON 组件格式及运行机制见
 [自定义关卡与在线关卡](docs/game-mechanics/levels/creative-levels.md)。
 
 ## 开源协议

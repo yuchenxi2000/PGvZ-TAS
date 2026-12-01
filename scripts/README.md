@@ -1,32 +1,33 @@
 # 示例脚本
 
-本目录下是一些示例PGvZ-TAS脚本
+本目录包含 PGvZ-TAS 的示例脚本。
 
 框架入门、公开 API、运行与调试方法见[脚本编写指南](../docs/mod/user-guide/scripting.md)。
 
 ## 使用方法
 
-如果想使用有两种方法：
+1. 把整个 `scripts/` 目录复制到游戏的 `mods/` 下。进入游戏主界面，打开修改器并等页眉显示「可操作」。
+2. 在「调试」页发送以下代码，将泳池十二炮示例的控制对象导入调试作用域：
 
-1. 把脚本从这个文件夹移到外面，使其直接位于模组文件夹下面，这样游戏启动时会将其自动加载
-
-2. 不移动文件，游戏运行时打开修改器，最后一栏“自定义”里面输入Python代码然后执行。假设要使用`pe12.py`，那么就输入代码
    ```python
-   import scripts.pe12
-   ```
-   想全都用可以
-   ```python
-   from scripts import *
+   from scripts import script_pe12
    ```
 
-3. 想在游戏开启状态下停用某个已import的脚本，可以按上述方法执行Python代码，假设我们想停用`pe12.py`，就输入代码
+   首次导入会执行 `scripts/__init__.py`，注册整包示例。若要在调试作用域访问全部控制对象，
+   可用 `from scripts import *`。请在进入目标关卡前完成导入。若在已运行的关卡中导入，
+   新注册的普通生成器要等下一次进入关卡才会启动。
+3. 暂停示例、恢复或卸载时，可继续在同一调试作用域发送相应语句：
+
    ```python
-   script_pe12.Off()
+   from pgvz import script_manager
+
+   script_pe12.Off()                       # 暂停
+   script_pe12.On()                        # 恢复
+   script_manager.Unregister(script_pe12)  # 卸载
    ```
-   这个`script_pe12`是`pe12.py`导出的`ScriptObj`对象。或者也可以直接卸载该脚本：
-   ```python
-   script_manager.Unregister(script_pe12)
-   ```
+
+依赖 `pgvz` 的示例应等游戏初始化完成后导入。顶层 `mods/*.py` 在更早的启动阶段执行，
+直接把示例移到该层可能触发 [Board 静态初始化问题](../docs/mod/internals/startup-board-static-initialization.md)。
 
 ## 脚本功能简介
 

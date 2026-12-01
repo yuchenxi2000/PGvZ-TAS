@@ -1,6 +1,6 @@
 # 更新日志
 
-## [unreleased]
+## [1.18.3] - 2026-12-01
 
 ### 新增
 
@@ -19,12 +19,17 @@
 - 补充创意关卡 JSON 的 V1 类型编号表与关卡版本的关系。
 - 补充 PGvZ 1.4.3 背景音乐文档，记录主菜单等界面的共用曲目、独立音频替换和 MO3 回退机制。
 - 补充 PGvZ 1.4.3 的网页初始化与主线程调用链，记录失焦检查和对话框更新循环对请求处理的影响。
+- 按 PGvZ 1.4.3 复核机制文档，独立记录图鉴立绘遮挡、僵尸波次刷新与框架波次时间操作，修正脚本加载、坐标转换和 TAS 快照清理等说明。
+- 将原先按游戏版本归组的测试拆为立绘遮挡、金盏花生产、后台音乐和内置作弊菜单四组。
+- 战斗界面布局文档移除未采用的方案，原版机制对比补充金盏花产出三颗钻石的概率。
+- 更新日志使用 GitHub 上的实际发布标签，并将未发布改动的比较终点明确为 `main`。`AGENTS.md` 记录了这项规则。
 
 ### 修复
 
 - Windows 游戏窗口失焦且关闭「后台运行」时，修改器网页也能完成首次同步。
 - 游戏内的普通修改和 TAS 错误提示使用各自的对话框 ID，确认时只关闭对应提示框。
 - 开启「后台运行」时，主菜单和关卡背景音乐在失焦后继续播放。切回游戏时保留手动暂停状态。
+- 普通和无尽玉米轮盘中，`Prejudge` 现在会立即报告不支持的刷新模式，避免一直等待不会刷出的波次。
 
 ## [1.18.2] - 2026-11-25
 
@@ -558,8 +563,8 @@
 - 修复安卓部分区域无法自动收集、移除天尸诅咒不完整，以及过长命令结果挤出网页界面的问题。
 - 进入月夜无尽前检查屋顶无尽存档，避免未经提示直接覆盖。
 
-[unreleased]: https://github.com/yuchenxi2000/PGvZ-TAS/compare/v1.18.2...HEAD
-[1.18.2]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.18.2
+[1.18.3]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/1.18.3
+[1.18.2]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/1.18.2
 [1.18.1]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.18.1
 [1.18.0]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.18.0
 [1.17.1]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.17.1
