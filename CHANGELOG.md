@@ -1,5 +1,11 @@
 # 更新日志
 
+## [unreleased]
+
+### 修复
+
+- 开启「后台运行」时，游戏音效与背景音乐都按当前音量继续播放，切回游戏时保留音乐的暂停状态。关闭时沿用原生的失焦静音、音乐暂停及切回后的恢复。两种模式下均会自动存档。
+
 ## [1.18.3] - 2026-12-01
 
 ### 新增
@@ -563,6 +569,7 @@
 - 修复安卓部分区域无法自动收集、移除天尸诅咒不完整，以及过长命令结果挤出网页界面的问题。
 - 进入月夜无尽前检查屋顶无尽存档，避免未经提示直接覆盖。
 
+[unreleased]: https://github.com/yuchenxi2000/PGvZ-TAS/compare/1.18.3...main
 [1.18.3]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/1.18.3
 [1.18.2]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/1.18.2
 [1.18.1]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.18.1

@@ -32,11 +32,11 @@ PGvZ-TAS 的同名选项 `CheatOption.noCooldown` 直接读写 `mEasyPlantingChe
 
 ## 后台运行
 
-修改 `Main.RunWhenLocked`。窗口失活时，`Main.Update()` 仍可调用 `UpdateApp()`，`LawnApp.LostFocus()` 也会跳过自动打开暂停对话框。输入仍只在窗口激活时处理，失焦时仍会暂停音乐或静音。该开关能覆盖游戏自己的失焦检查，实际运行仍取决于系统是否继续调度游戏更新。
+修改 `Main.RunWhenLocked`。窗口失活时，`Main.Update()` 仍可调用 `UpdateApp()`，`LawnApp.LostFocus()` 也会跳过自动打开暂停对话框。输入仍只在窗口激活时处理。该开关能覆盖游戏自己的失焦检查，实际运行仍取决于系统是否继续调度游戏更新。
 
 切换时同步写入 `PlayerInfo.mRunWhileLocked` 并保存玩家配置，加载玩家资料时恢复。
 
-PGvZ-TAS 开启「后台运行」时，跳过 `Main.OnDeactivated()` 的音乐暂停，以及 `AppEnteredBackground()` 自动存档时 `Board.TryToSaveGame()` 的音乐暂停。切回游戏时保留当前音乐暂停状态。其他存档路径和音效的失焦处理仍走原生流程。
+PGvZ-TAS 单独处理[窗口焦点与音频](window-focus-audio.md)。开启「后台运行」后，游戏在失焦期间继续更新并照常播放音乐和音效。
 
 ## 速度控制
 

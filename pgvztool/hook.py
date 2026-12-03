@@ -13,7 +13,8 @@ from System.Runtime.CompilerServices import ConditionalWeakTable
 import clr
 import MonoMod.Cil
 from Mono.Cecil.Cil import OpCodes
-from MonoMod.RuntimeDetour import Hook, ILHook
+from MonoMod.RuntimeDetour import ILHook
+from System.Reflection import BindingFlags
 from pgvz import *
 from pgvz.rng import rng_manip
 from .cheat import ApplyEasterEggModesToBoard, GetEasterEggModes, RestoreNormalMowerAnimation, cheat_option, weather
@@ -153,61 +154,72 @@ def _install_builtin_cheat_menu_hooks():
 _builtin_cheat_hooks = _install_builtin_cheat_menu_hooks()
 
 
-def _install_background_music_hooks():
-    kept_music = False
-    focus_transition = None
-
-    def run_focus_handler(orig, main, sender, args, transition):
-        nonlocal focus_transition
-        previous_transition = focus_transition
-        focus_transition = transition
-        try:
-            return orig(main, sender, args)
-        finally:
-            focus_transition = previous_transition
-
-    def deactivate(orig, main, sender, args):
-        nonlocal kept_music
-        kept_music = cheat_option.runBackground
-        return run_focus_handler(orig, main, sender, args, 'deactivate' if kept_music else None)
-
-    def activate(orig, main, sender, args):
-        nonlocal kept_music
-        transition = 'activate' if kept_music else None
-        kept_music = False
-        return run_focus_handler(orig, main, sender, args, transition)
-
-    def pause_all_music(orig, music):
-        if focus_transition != 'deactivate':
-            return orig(music)
-
-    def resume_all_music(orig, music):
-        if focus_transition != 'activate':
-            return orig(music)
-
-    def game_music_pause(orig, music, pause, force):
-        if focus_transition != 'deactivate' or not pause:
-            return orig(music, pause, force)
-
-    assembly = clr.GetClrType(Sexy.MusicInterface).Assembly
-    music_backend = assembly.GetType('Sexy.XNAMusicInterface', True)
-    music_type = clr.GetClrType(Lawn.Music)
-    mod_utils = LawnMod.MonoModUtils
-
-    def hook(method, handler):
-        return Hook(method, mod_utils.AsAction(mod_utils.GetGenericsForAction(method))(handler))
-
-    # 直接选中内部播放器的实现，以及单参数包装方法调用的双参数重载。
-    return (
-        hook(music_backend.GetMethod('PauseAllMusic'), pause_all_music),
-        hook(music_backend.GetMethod('ResumeAllMusic'), resume_all_music),
-        hook(music_type.GetMethod('GameMusicPause', (System.Boolean, System.Boolean)), game_music_pause),
-        mod_utils.HookTo(Sexy.Main.OnDeactivated)(deactivate),
-        mod_utils.HookTo(Sexy.Main.OnActivated)(activate),
-    )
+_keep_audio_for_focus_cycle = False
+_focus_loss_autosave = False
 
 
-_background_music_hooks = _install_background_music_hooks()
+@LawnMod.MonoModUtils.HookTo(Lawn.LawnApp.AppEnteredBackground)
+def LawnApp__AppEnteredBackground(orig, app: Lawn.LawnApp):
+    global _focus_loss_autosave
+    previous = _focus_loss_autosave
+    _focus_loss_autosave = _keep_audio_for_focus_cycle
+    try:
+        return orig(app)
+    finally:
+        _focus_loss_autosave = previous
+
+
+def _install_focus_audio_hooks():
+    condition_type = System.Func[System.Boolean]
+    use_native_focus_audio = condition_type(lambda: not _keep_audio_for_focus_cycle)
+    pause_during_save = condition_type(lambda: not _focus_loss_autosave)
+
+    def skip_call(declaring_type, name, keep_call=use_native_focus_audio):
+        def edit(il):
+            call = next(ins for ins in il.Body.Instructions
+                        if ins.OpCode in (OpCodes.Call, OpCodes.Callvirt)
+                        and ins.Operand.Name == name
+                        and ins.Operand.DeclaringType.FullName == declaring_type)
+            cursor = MonoMod.Cil.ILCursor(il)
+            cursor.Goto(call, MonoMod.Cil.MoveType.AfterLabel)
+            original = cursor.DefineLabel()
+            after = cursor.DefineLabel()
+            cursor.EmitDelegate[condition_type](keep_call)
+            cursor.Emit(OpCodes.Brtrue, original)
+
+            # 跳过 void 实例方法时，消耗原调用的参数和实例。
+            for _ in range(call.Operand.Parameters.Count + 1):
+                cursor.Emit(OpCodes.Pop)
+
+            cursor.Emit(OpCodes.Br, after)
+            cursor.MarkLabel(original)
+            cursor.Goto(call, MonoMod.Cil.MoveType.After)
+            cursor.MarkLabel(after)
+
+        return MonoMod.Cil.ILContext.Manipulator(edit)
+
+    main = clr.GetClrType(Sexy.Main)
+    app = clr.GetClrType(Lawn.LawnApp)
+    board = clr.GetClrType(Lawn.Board)
+    protected = BindingFlags.Instance | BindingFlags.NonPublic
+    hooks = []
+    try:
+        for method, edit in (
+            (main.GetMethod('OnDeactivated', protected), skip_call('Sexy.MusicInterface', 'PauseMusic')),
+            (main.GetMethod('OnActivated', protected), skip_call('Sexy.MusicInterface', 'ResumeMusic')),
+            (app.GetMethod('LostFocus'), skip_call('Sexy.SoundManager', 'SetMasterVolume')),
+            (app.GetMethod('GotFocus'), skip_call('Sexy.SoundManager', 'SetMasterVolume')),
+            (board.GetMethod('TryToSaveGame'), skip_call('Lawn.Music', 'GameMusicPause', pause_during_save)),
+        ):
+            hooks.append(ILHook(method, edit))
+    except Exception:
+        for hook in reversed(hooks):
+            hook.Dispose()
+        raise
+    return hooks
+
+
+_focus_audio_hooks = _install_focus_audio_hooks()
 
 _MODIFIER_BUTTON_ID = 58080
 _GUI_OPEN_FAILED_DIALOG_ID = 901
@@ -284,7 +296,10 @@ def Debug__ASSERT(orig, value: bool):
 # 后台运行。如果直接设置Sexy.Main.RunWhenLocked，切换用户时会失效，因此得挂钩子
 @LawnMod.MonoModUtils.HookTo(Lawn.LawnApp.LostFocus)
 def LawnApp__LostFocus(orig, lawnapp: Lawn.LawnApp):
-    Sexy.Main.RunWhenLocked = cheat_option.runBackground
+    global _keep_audio_for_focus_cycle
+    # 切回时沿用失焦时的设置，保证原生暂停和恢复成对执行。
+    _keep_audio_for_focus_cycle = cheat_option.runBackground
+    Sexy.Main.RunWhenLocked = _keep_audio_for_focus_cycle
     orig(lawnapp)
 
 # 图鉴创建立绘时判断是否叠加遮挡补丁，切换后重新打开立绘生效。
