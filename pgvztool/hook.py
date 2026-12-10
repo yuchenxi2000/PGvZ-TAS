@@ -470,23 +470,104 @@ def Board__UpdateZombieSpawning(orig, board: Lawn.Board):
         orig(board)
 
 # 僵尸无敌
-# 魅惑不算僵尸死了所以不管
+_squash_head_finishing_attack = None
+
+
+def _zombie_damage_is_blocked(zombie):
+    return cheat_option.zombieNoDie and (
+        _squash_head_finishing_attack is None
+        or not System.Object.ReferenceEquals(zombie, _squash_head_finishing_attack)
+    )
+
+
 @LawnMod.MonoModUtils.HookTo(Lawn.Zombie.TakeDamage)
 def Zombie__TakeDamage(orig, zombie: Lawn.Zombie, theDamage: int, theDamageFlags: int):
-    if not cheat_option.zombieNoDie:
+    if not _zombie_damage_is_blocked(zombie):
         orig(zombie, theDamage, theDamageFlags)
+
+
+@LawnMod.MonoModUtils.HookTo(Lawn.Zombie.UpdateZombieSquashHead)
+def Zombie__UpdateZombieSquashHead(orig, zombie: Lawn.Zombie):
+    if (not cheat_option.zombieNoDie or zombie.mZombiePhase != Lawn.ZombiePhase.SquashDoneFalling
+            or zombie.mPhaseCounter > 0):
+        return orig(zombie)
+
+    # 这条原生分支只清除窝瓜头动画并结算自身伤害。
+    global _squash_head_finishing_attack
+    previous = _squash_head_finishing_attack
+    _squash_head_finishing_attack = zombie
+    try:
+        return orig(zombie)
+    finally:
+        _squash_head_finishing_attack = previous
+
+
+@LawnMod.MonoModUtils.HookTo(Lawn.Zombie.TakeHelmDamage)
+def Zombie__TakeHelmDamage(orig, zombie: Lawn.Zombie, theDamage: int, theDamageFlags: int):
+    # 打地鼠、保龄球会跳过 TakeDamage。读档用零伤害恢复外观。
+    if theDamage > 0 and _zombie_damage_is_blocked(zombie):
+        return 0
+    return orig(zombie, theDamage, theDamageFlags)
+
+
+@LawnMod.MonoModUtils.HookTo(Lawn.Zombie.TakeShieldDamage)
+def Zombie__TakeShieldDamage(orig, zombie: Lawn.Zombie, theDamage: int, theDamageFlags: int):
+    if theDamage > 0 and _zombie_damage_is_blocked(zombie):
+        return 0
+    return orig(zombie, theDamage, theDamageFlags)
+
+
 @LawnMod.MonoModUtils.HookTo(Lawn.Zombie.ApplyBurn)
 def Zombie__ApplyBurn(orig, zombie: Lawn.Zombie):
     if not cheat_option.zombieNoDie:
         orig(zombie)
-@LawnMod.MonoModUtils.HookTo(Lawn.Zombie.DieWithLoot)
-def Zombie__DieWithLoot(orig, zombie: Lawn.Zombie):
-    if cheat_option.zombieNoDie:
-        if zombie.draggedByTangleKelp:
-            zombie.draggedByTangleKelp = False
-            zombie.mZombieHeight = Lawn.ZombieHeight.InToPool
-    else:
-        orig(zombie)
+
+
+@LawnMod.MonoModUtils.HookTo(Lawn.Zombie.UpdateZombiePosition)
+def Zombie__UpdateZombiePosition(orig, zombie: Lawn.Zombie):
+    if cheat_option.zombieNoDie and zombie.mBlowingAway:
+        zombie.mBlowingAway = False
+    orig(zombie)
+
+
+def _update_chomper(orig, plant):
+    if (cheat_option.zombieNoDie and plant.mState == Lawn.PlantState.ChomperBiting
+            and plant.mStateCountdown <= 0):
+        plant.mApp.PlayFoley(Sexy.TodLib.FoleyType.Bigchomp)
+        plant.mState = Lawn.PlantState.ChomperBitingMissed
+        return
+    orig(plant)
+
+
+@LawnMod.MonoModUtils.HookTo(Lawn.Plant.UpdateChomper)
+def Plant__UpdateChomper(orig, plant: Lawn.Plant):
+    _update_chomper(orig, plant)
+
+
+@LawnMod.MonoModUtils.HookTo(Lawn.Plant.UpdateSuperChomper)
+def Plant__UpdateSuperChomper(orig, plant: Lawn.Plant):
+    _update_chomper(orig, plant)
+
+
+@LawnMod.MonoModUtils.HookTo(Lawn.Plant.UpdateTanglekelp)
+def Plant__UpdateTanglekelp(orig, plant: Lawn.Plant):
+    if not cheat_option.zombieNoDie or plant.mState == Lawn.PlantState.TanglekelpGrabbing:
+        orig(plant)
+
+
+def _release_tanglekelp_target(zombie):
+    if not zombie.draggedByTangleKelp:
+        return
+    zombie.draggedByTangleKelp = False
+    if zombie.mZombieHeight == Lawn.ZombieHeight.DraggedUnder:
+        zombie.mZombieHeight = Lawn.ZombieHeight.InToPool
+    attachment = zombie.mAttachmentID
+    if attachment is not None and attachment.mActive:
+        for i in range(attachment.mNumEffects):
+            reanimation = attachment.mEffectArray[i].mEffectID
+            if (isinstance(reanimation, Sexy.TodLib.Reanimation)
+                    and reanimation.mActive and reanimation.mReanimationType == Sexy.TodLib.ReanimationType.Tanglekelp):
+                reanimation.ReanimationDie()
 
 # 原版 ApplyMindControl 仅限制目标类型；未通过时补做相同的魅惑效果。
 def _ForceMindControl(zombie: Lawn.Zombie):
@@ -504,6 +585,8 @@ def _ForceMindControl(zombie: Lawn.Zombie):
 
 @LawnMod.MonoModUtils.HookTo(Lawn.Zombie.ApplyMindControl)
 def Zombie__ApplyMindControl(orig, zombie: Lawn.Zombie):
+    if cheat_option.zombieNoDie:
+        return
     orig(zombie)
     if (not cheat_option.allZombiesHypnotizable
             or zombie.mMindControlled or zombie.IsDeadOrDying()):
@@ -542,29 +625,17 @@ def Plant__BlowAwayFliers(orig, plant: Lawn.Plant, x: int, row: int):
             if not zombie.mDead and zombie.mZombieType == Lawn.ZombieType.Imp and zombie.mZombiePhase == Lawn.ZombiePhase.ImpGettingThrown:
                 zombie.mBlowingAway = True
 
-# 植物免疫啃食
-@LawnMod.MonoModUtils.HookTo(Lawn.Zombie.EatPlant)
-def Zombie__EatPlant(orig, zombie: Lawn.Zombie, plant: Lawn.Plant):
-    Lawn.GameConstants.TICKS_BETWEEN_EATS = 0 if cheat_option.plantNoDie else 4
-    orig(zombie, plant)
-    Lawn.GameConstants.TICKS_BETWEEN_EATS = 4
-
-# 植物免疫僵尸豌豆和篮球伤害。直接挂钩伤害查询，使自定义关卡的子弹属性覆盖也能生效。
-@LawnMod.MonoModUtils.HookTo(Lawn.Projectile.GetProjectileDamage)
-def Projectile__GetProjectileDamage(orig, projectile: Lawn.Projectile):
-    if cheat_option.plantNoDie and projectile.mProjectileType in (
-        Lawn.ProjectileType.ZombiePea,
-        Lawn.ProjectileType.Basketball,
-    ):
-        return 0
-    return orig(projectile)
-
 # 魅惑香蒲刺命中时，将原版 NextNumber(20) == 0 的判定固定为成功。
 @LawnMod.MonoModUtils.HookTo(Lawn.Projectile.DoImpact)
 def Projectile__DoImpact(orig, projectile: Lawn.Projectile, zombie: Lawn.Zombie):
-    if (not cheat_option.hypnoCattailAlwaysHypnotize
-            or projectile.mProjectileType != Lawn.ProjectileType.HypnoCattailSpike
-            or zombie is None):
+    if projectile.mProjectileType != Lawn.ProjectileType.HypnoCattailSpike or zombie is None:
+        return orig(projectile, zombie)
+    if cheat_option.zombieNoDie:
+        # 魅惑分支会提前返回，必须让尖刺在这次碰撞时消失。
+        projectile.PlayImpactSound(zombie)
+        projectile.Die()
+        return
+    if not cheat_option.hypnoCattailAlwaysHypnotize:
         return orig(projectile, zombie)
 
     had_override = 20 in rng_manip.forced_int_by_ceiling
@@ -583,12 +654,6 @@ def Projectile__DoImpact(orig, projectile: Lawn.Projectile, zombie: Lawn.Zombie)
 def Board__KillAllPlantsInRadius(orig, board: Lawn.Board, theX: int, theY: int, theRadius: int):
     if not cheat_option.plantNoDie:
         orig(board, theX, theY, theRadius)
-
-# 植物不会被毁灭菇炸掉
-@LawnMod.MonoModUtils.HookTo(Lawn.Plant.KillAllPlantsNearDoom)
-def Plant__KillAllPlantsNearDoom(orig, plant: Lawn.Plant):
-    if not cheat_option.plantNoDie:
-        orig(plant)
 
 # 植物免疫压扁
 @LawnMod.MonoModUtils.HookTo(Lawn.Plant.Squish)
@@ -700,13 +765,11 @@ def Plant__FindTargetZombie(orig, plant: Lawn.Plant, theRow: int, thePlantWeapon
         return None
     return orig(plant, theRow, thePlantWeapon)
 
-# 玉米炮、大嘴花、土豆雷无冷却，僵尸无敌时大嘴花咬空，植物无敌时莴苣挡车后存活
+# 玉米炮、大嘴花、土豆雷无冷却，植物无敌时莴苣挡车后存活
 @LawnMod.MonoModUtils.HookTo(Lawn.Plant.Update)
 def Plant__Update(orig, plant: Lawn.Plant):
     if plant.mState == Lawn.PlantState.CobcannonArming and cheat_option.cobNoCooling:
         plant.mStateCountdown = 0
-    elif plant.mState == Lawn.PlantState.ChomperBitingGotOne and cheat_option.zombieNoDie:
-        plant.mState = Lawn.PlantState.ChomperBitingMissed
     elif plant.mState == Lawn.PlantState.ChomperDigesting and cheat_option.chomperNoCooling:
         plant.mStateCountdown = 0
     elif plant.mSeedType == Lawn.SeedType.Potatomine and cheat_option.potatoNoCooling:
@@ -743,6 +806,137 @@ def Zombie__UpdateZombieJackInTheBox(orig, zombie: Lawn.Zombie):
 def Zombie__UpdateZombieJalapenoHead(orig, zombie: Lawn.Zombie):
     if not cheat_option.jalapenoHeadNoExplode:
         orig(zombie)
+
+
+def _install_invincibility_hooks():
+    condition_type = System.Func[System.Boolean]
+    bool_filter_type = System.Func[System.Boolean, System.Boolean]
+    int_filter_type = System.Func[System.Int32, System.Int32]
+    zombie_action_type = System.Action[Lawn.Zombie]
+    protect_plants = condition_type(lambda: cheat_option.plantNoDie)
+    protect_zombies = condition_type(lambda: cheat_option.zombieNoDie)
+    zero_when_plants_invincible = int_filter_type(lambda value: 0 if cheat_option.plantNoDie else value)
+    give_bite_sun = bool_filter_type(lambda is_i_zombie: is_i_zombie and not cheat_option.plantNoDie)
+    bite_health = int_filter_type(lambda health: 1 if cheat_option.plantNoDie else health)
+    release_kelp_target = zombie_action_type(_release_tanglekelp_target)
+
+    def find_calls(il, declaring_type, *names):
+        calls = [ins for ins in il.Body.Instructions
+                 if ins.OpCode in (OpCodes.Call, OpCodes.Callvirt)
+                 and ins.Operand.DeclaringType.FullName == declaring_type and ins.Operand.Name in names]
+        if {ins.Operand.Name for ins in calls} != set(names):
+            raise ValueError('Missing calls to {} in {}'.format(names, il.Method.FullName))
+        return calls
+
+    def prevent_plant_health_loss(il):
+        # 扣血前栈顶是伤害值。只改写写回植物血量的减法。
+        subtractions = [ins.Previous for ins in il.Body.Instructions
+                        if ins.OpCode == OpCodes.Stfld and ins.Operand.Name == 'mPlantHealth'
+                        and ins.Previous.OpCode == OpCodes.Sub]
+        if not subtractions:
+            raise ValueError('Missing plant damage in {}'.format(il.Method.FullName))
+        cursor = MonoMod.Cil.ILCursor(il)
+        for subtraction in subtractions:
+            cursor.Goto(subtraction, MonoMod.Cil.MoveType.AfterLabel)
+            cursor.EmitDelegate[int_filter_type](zero_when_plants_invincible)
+
+    def protect_from_bite(il):
+        prevent_plant_health_loss(il)
+        cursor = MonoMod.Cil.ILCursor(il)
+        # 首处 IsIZombieLevel 只判断向日葵被咬时是否掉阳光。
+        cursor.Goto(find_calls(il, 'Lawn.LawnApp', 'IsIZombieLevel')[0], MonoMod.Cil.MoveType.After)
+        cursor.EmitDelegate[bool_filter_type](give_bite_sun)
+        # 最后一次读取血量用于 <= 0 的啃食死亡结算，原版反伤在这之前。
+        health = next(ins for ins in reversed(list(il.Body.Instructions))
+                      if ins.OpCode == OpCodes.Ldfld and ins.Operand.Name == 'mPlantHealth')
+        cursor.Goto(health, MonoMod.Cil.MoveType.After)
+        cursor.EmitDelegate[int_filter_type](bite_health)
+        # 本方法唯一的成就调用对应舞王被魅惑。
+        skip_calls(protect_zombies, 'Lawn.Board', 'GrantAchievement')(il)
+
+    def prevent_eaten_count(il):
+        increment = next(ins for ins in il.Body.Instructions
+                         if ins.OpCode == OpCodes.Stfld and ins.Operand.Name == 'mPlantsEaten')
+        if increment.Previous.OpCode != OpCodes.Add or increment.Previous.Previous.OpCode != OpCodes.Ldc_I4_1:
+            raise ValueError('Missing plant death counter increment in {}'.format(il.Method.FullName))
+        cursor = MonoMod.Cil.ILCursor(il)
+        cursor.Goto(increment.Previous, MonoMod.Cil.MoveType.AfterLabel)
+        cursor.EmitDelegate[int_filter_type](zero_when_plants_invincible)
+
+    def skip_calls(condition, declaring_type, *names, on_block=None):
+        def edit(il):
+            cursor = MonoMod.Cil.ILCursor(il)
+            for call in find_calls(il, declaring_type, *names):
+                method = call.Operand
+                return_type = method.ReturnType.FullName
+                if (not method.HasThis or return_type not in ('System.Void', 'System.Boolean')
+                        or (on_block is not None and method.HasParameters)):
+                    raise ValueError('Unexpected call signature in {}'.format(il.Method.FullName))
+                cursor.Goto(call, MonoMod.Cil.MoveType.AfterLabel)
+                native_call = cursor.DefineLabel()
+                done = cursor.DefineLabel()
+                cursor.EmitDelegate[condition_type](condition)
+                cursor.Emit(OpCodes.Brfalse, native_call)
+                if on_block is None:
+                    for _ in range(method.Parameters.Count + 1):
+                        cursor.Emit(OpCodes.Pop)
+                else:
+                    cursor.EmitDelegate[zombie_action_type](on_block)
+                if return_type == 'System.Boolean':
+                    cursor.Emit(OpCodes.Ldc_I4_0)
+                cursor.Emit(OpCodes.Br, done)
+                cursor.MarkLabel(native_call)
+                cursor.Goto(call, MonoMod.Cil.MoveType.After)
+                cursor.MarkLabel(done)
+        return edit
+
+    guard_plant_death = skip_calls(protect_plants, 'Lawn.Plant', 'Die')
+    guard_zombie_death = skip_calls(protect_zombies, 'Lawn.Zombie', 'DieWithLoot')
+    guard_kelp_death = skip_calls(protect_zombies, 'Lawn.Zombie', 'DieWithLoot', on_block=release_kelp_target)
+
+    def protect_from_hypnoshroom(il):
+        # 魅惑菇已经播放一次性技能。剩下的是转换阵营和成功魅惑的结算。
+        start_mind_control = find_calls(il, 'Lawn.Zombie', 'StartMindControlled')[0]
+        cursor = MonoMod.Cil.ILCursor(il)
+        cursor.Goto(start_mind_control, MonoMod.Cil.MoveType.AfterLabel)
+        native_call = cursor.DefineLabel()
+        cursor.EmitDelegate[condition_type](protect_zombies)
+        cursor.Emit(OpCodes.Brfalse, native_call)
+        cursor.Emit(OpCodes.Pop)
+        cursor.Emit(OpCodes.Ret)
+        cursor.MarkLabel(native_call)
+
+    def protect_from_jalapeno(il):
+        prevent_eaten_count(il)
+        guard_plant_death(il)
+
+    hooks = []
+    try:
+        for game_type, method, edit in (
+            (Lawn.Zombie, 'EatPlant', protect_from_bite),
+            (Lawn.Zombie, 'AnimateChewSound', protect_from_hypnoshroom),
+            (Lawn.Projectile, 'CheckForCollision', prevent_plant_health_loss),
+            (Lawn.Projectile, 'UpdateLobMotion', prevent_plant_health_loss),
+            (Lawn.Zombie, 'SquishAllInSquare', prevent_eaten_count),
+            (Lawn.Zombie, 'UpdateZombieJalapenoHead', protect_from_jalapeno),
+            (Lawn.Challenge, 'WhackAZombiePlaceGraves', guard_plant_death),
+            (Lawn.Plant, 'DoSpecial', skip_calls(protect_plants, 'Lawn.Plant', 'KillAllPlantsNearDoom')),
+            (Lawn.Challenge, 'MouseDownWhackAZombie', guard_zombie_death),
+            (Lawn.LawnMower, 'MowZombie', skip_calls(protect_zombies, 'Lawn.Zombie', 'DieWithLoot', 'MowDown')),
+            (Lawn.Zombie, 'BossBungeeLeave', guard_zombie_death),
+            (Lawn.Plant, 'Die', guard_kelp_death),
+            (Lawn.Plant, 'UpdateTanglekelp', guard_kelp_death),
+        ):
+            hooks.append(ILHook(clr.GetClrType(game_type).GetMethod(method), MonoMod.Cil.ILContext.Manipulator(edit)))
+    except Exception:
+        for hook in reversed(hooks):
+            hook.Dispose()
+        raise
+    return hooks
+
+
+_invincibility_hooks = _install_invincibility_hooks()
+
 
 def _install_invisible_zombie_hooks():
     flag_type = System.Func[System.Boolean]

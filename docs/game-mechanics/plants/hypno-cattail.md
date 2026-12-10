@@ -16,7 +16,9 @@
 
 ## 修改器接入点
 
-`pgvztool/hook.py` 挂钩 `Projectile.DoImpact`。仅在“魅惑香蒲必能魅惑”开启、子弹类型为 `HypnoCattailSpike` 且目标僵尸非空时，临时将 `rng_manip.forced_int_by_ceiling[20]` 设为 0，调用原方法后在 `finally` 中恢复先前值。这个开关仅保证随机判定成功；独立的“所有僵尸可被魅惑”开关负责绕过 `ApplyMindControl` 的类型限制。其他类型子弹和无目标命中保持原版行为。
+`pgvztool/hook.py` 挂钩 `Projectile.DoImpact`。开启「僵尸无敌」时，尖刺命中僵尸后播放原版命中音效并销毁，跳过伤害和魅惑判定，避免进入原版提前返回导致尖刺重复命中的路径。
+
+关闭「僵尸无敌」后，「魅惑香蒲必能魅惑」在尖刺命中僵尸时临时将 `rng_manip.forced_int_by_ceiling[20]` 设为 0，调用原方法后恢复先前值。独立的「所有僵尸可被魅惑」负责绕过 `ApplyMindControl` 的类型限制。其他类型子弹和无目标命中沿用原版行为。
 
 ## 反编译源码导航
 

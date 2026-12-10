@@ -1,6 +1,41 @@
-# 僵尸水族馆的失败判定与投喂
+# 僵尸水族馆的投喂、游动与失败判定
 
-本文依据本地 PGvZ 1.4.3 反编译源码核对；早期版本 1.3.0、1.3.1 的僵尸列表清空判负逻辑相同。
+本文依据本地 PGvZ 1.4.3 反编译源码核对。早期版本 1.3.0、1.3.1 的僵尸列表清空判负逻辑相同。
+
+## 投喂范围
+
+`Board.MouseDownInternal()` 在启用相机时将点击转换到场地坐标，再传给 `Challenge.ZombiquariumMouseDown()`。投喂方法将坐标乘以 `Constants.IS` 并截断，只接受 `80 - BOARD_EXTRA_ROOM ≤ X ≤ 720`、`90 ≤ Y ≤ 430`。边界值包含在内。原版入口还要求场上脑子少于 3 个并成功扣除 5 阳光。
+
+PGvZ 1.4.3 的 `Main.SetupForResolution()` 和 `LawnApp.ApplyInterfaceLayout()` 都使用 `Constants.Load480x800()`，其中 `IS = 1`、`BOARD_EXTRA_ROOM = 0`。这个布局下的比较如下，坐标均为场地坐标。
+
+| 范围 | X | Y |
+|---|---|---|
+| 水族馆允许投喂 | 80 至 720 | 90 至 430 |
+| 普通 9 列 × 5 行网格的几何范围 | 40 至 760，右边界不含 | 80 至 580，下边界不含 |
+
+普通网格每列宽 80、每行高 100。水族馆投喂的左右边界落在普通网格第一列和第九列的中心线，Y 范围也小于完整的五行。投喂的坐标检查只判断矩形范围，矩形内的落点保留连续坐标。
+
+`ZombiquariumDropBrain()` 将脑子放到 `(点击 X − 15, 点击 Y − 15)`，以该位置绘制，追踪时再加回 `(15, 15)` 作为中心。脑子每次更新的 Y 增加 `0.15`，达到 `500` 时移除。`GridItem.mGridX/mGridY` 都填 `0`，实际位置由 `mPosX/mPosY` 表示。
+
+修改器「水族馆脑子无上限」默认关闭，支持选项同步及 PC 保存。开启后只跳过 3 个脑子的数量检查，沿用原来的区域、缩放、阳光消耗与创建方法。关闭开关时，已有脑子会继续存在，场上数量回到 3 个以下后才可再次投喂。通用场地物品列表没有脑子选项。
+
+## 潜水僵尸的游动
+
+`Challenge.ZombiquariumSpawnSnorkel()` 通过 `AddZombieInRow(ZombieType.Snorkel, 0, 0)` 创建一只潜水僵尸，再将 `mPosX` 随机设为 `50` 至 `650`、`mPosY` 设为 `100` 至 `400`。初始状态为 `ZombiquariumDrift`，速度为零，方向角为零，阶段计数为 200。
+
+`Zombie.UpdateZombiquarium()` 用 `mVelZ` 存方向角，用 `mVelX` 存速度大小。每个游动逻辑帧用 `cos(方向) × 速度` 和 `sin(方向) × 速度` 更新 `mPosX/mPosY`。速度每帧最多增加 `0.01`，加速巡游和追食的速度上限为 `0.5`，水平往返为 `0.3`，漂移和进食为 `0.05`。
+
+- 阶段计数归零且没有脑子可追时，随机数 `0–4` 选任意角度加速巡游，`5–6` 选向右或向左开始水平往返，新阶段持续 `300–1000` 帧。水平往返越过 `X = 200` 或 `X = 550` 且仍在向外游时换向。源码中单独抽到 `4` 时向上漂移的分支，被前面的 `<= 4` 条件覆盖。
+- 身体锚点向外越过 `X = -BOARD_EXTRA_ROOM`、`X = 680`、`Y = 100` 或 `Y = 400` 后，速度每帧降为上一帧的 30%，阶段剩余时间最多保留 `100` 帧。位置可以略微越过阈值，然后换方向或追着食物游回来。Windows 的水平阈值为 `0` 和 `680`，以身体锚点计。
+- 本体血量不高于 `150` 时，从已存在至少 `15` 帧的脑子中按距离选最近的一颗。追踪参考点是 `(mPosX + 50, mPosY + 40)`，目标是脑子中心，方向每次重新计算。距离小于 `50` 时吃掉脑子并恢复 `200` 点血，最多恢复到原生上限 `300`。咬食动画结束后漂移 `100` 帧，期间若仍饿且找到下一颗脑子，会改为追食。
+
+身体锚点加 `50` 后，左右游动阈值对应的进食参考点约为 `X = 50` 和 `X = 730`，与投喂矩形的 `80–720` 接近。比较屏幕上看到的身体和鼠标落点时，需要计入这个偏移。
+
+## 僵尸所处的格子
+
+原生潜水僵尸的 `mRow` 为 `0`，在内部按第 1 行登记。游动只更新连续坐标，普通 `UpdateZombiePosition()` 遇到 `ZombieHeight.Zombiquarium` 会直接返回。因此僵尸能游过多个视觉上的行，其内部行号维持 `0`，也没有与其游动同步的列号。
+
+如需按画面位置查格，可选一个位置点交给 `Board.PixelToGridX/Y()`。水族馆挑战本身沿用普通五行转换，每列 `80`、每行 `100`，起点为 `(40, 80)`。例如用进食参考点查格，点 `(400, 300)` 会得到从零开始的 `(列 4, 行 2)`，即第 3 行第 5 列。这个换算用于定位，游动和投喂仍使用连续距离。水族馆的地形数组另外把内部行 `2`、`3` 标为泳池，这会影响某些额外放入的普通僵尸。
 
 ## 失败条件
 
@@ -69,35 +104,12 @@ if (mApp.mBoard.mZombies.Count == 0 && !mBoard.HasLevelAwardDropped())
 血量不高于 150 时可寻找饲料，血量低于 100 时有饥饿颜色提示。这些阈值不是直接的
 关卡判负条件。高度状态被覆盖后，饥饿扣血、颜色及游动行为也可能不再沿水族馆路径执行。
 
-## 潜水僵尸的生成
-
-`Challenge.ZombiquariumSpawnSnorkel()` 通过
-`mBoard.AddZombieInRow(ZombieType.Snorkel, 0, 0)` 创建潜水僵尸，再随机设置其位置。
-原生生成类型固定为潜水僵尸，与失败条件是否按类型计数是两回事。
-
-## 投喂与修改器数量开关（1.4.3）
-
-以下根据本地 `PGvZ-decompilation-1.4.3` 的 `Lawn/Challenge.cs` 核对。
-原生 `ZombiquariumMouseDown()` 将输入坐标乘以 `Constants.IS` 并取整，
-仅允许在 X 为 `80 - BOARD_EXTRA_ROOM` 至 720、Y 为 90 至 430 的区域投喂。
-场上存活 `Brain` 少于 3 个且成功扣除 5 阳光后，调用 `ZombiquariumDropBrain()`。
-创建方法在投喂位置减去 `(15, 15)` 绘制脑子，保留原生提示清除、渲染顺序和音效。
-
-修改器“特性修改”的“水族馆脑子无上限”（`zombiquariumNoBrainLimit`）默认关闭，
-支持选项同步及 PC 保存。钩子位于 `pgvztool/hook.py`，只跳过上述数量检查，
-保留区域、缩放、阳光消耗及原生创建方法。关闭开关会恢复原生入口；
-不会删除已有脑子，场上数量仍不低于 3 时原生入口会拒绝继续投喂。
-
-水族馆的原生更新逐个处理脑子：每次更新计数器加 1、
-Y 加 0.15，Y 达到 500 时删除。饥饿僵尸只追踪计数器至少为 15 的饲料。
-通用场地物品列表不提供脑子选项。
-
 ## 源码导航
 
-相对于 `E:\programming\PGvZ\PGvZ-decompilation-1.4.3`：
-
-- `Lawn/Challenge.cs`：`ZombiquariumSpawnSnorkel()`、`ZombiquariumUpdate()`、`IZombiePlaceZombie()`。
-- `Lawn/Plant.cs`：`ImitaterMorph()`，随机僵尸类型抽取与创建。
-- `Lawn/Zombie.cs`：`ZombieInitialize()`、`UpdatePlaying()`、`CheckForPool()`、
-  `CheckForBoardEdge()`、`UpdateZombiquarium()`、`ZombiquariumFindClosestBrain()`。
-- `Lawn/Board.cs`：`PickBackground()`、`ZombiesWon()`、`HasLevelAwardDropped()`。
+| 文件 | 方法 |
+|---|---|
+| `Lawn/Challenge.cs` | `ZombiquariumSpawnSnorkel`、`ZombiquariumMouseDown`、`ZombiquariumDropBrain`、`ZombiquariumUpdate`、`IZombiePlaceZombie` |
+| `Lawn/Plant.cs` | `ImitaterMorph` |
+| `Lawn/Zombie.cs` | `ZombieInitialize`、`UpdatePlaying`、`UpdateZombiePosition`、`UpdateZombiquarium`、`ZombiquariumFindClosestBrain`、`CheckForPool`、`CheckForBoardEdge` |
+| `Lawn/Board.cs` | `MouseDownInternal`、`AddZombieInRow`、`StageHas6Rows`、`PixelToGridX`、`PixelToGridY`、`PickBackground`、`ZombiesWon`、`HasLevelAwardDropped` |
+| `Sexy/Main.cs`、`Sexy/Constants.cs`、`Lawn/LawnApp.cs` | `SetupForResolution`、`Load480x800`、`ApplyInterfaceLayout` |
