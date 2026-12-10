@@ -1,5 +1,11 @@
 # 更新日志
 
+## [unreleased]
+
+### 修复
+
+- 「隐形僵尸显形」现在也会显示符合原版条件的僵尸影子。显形直接使用原版绘制分支，避免绘制期间临时改动关卡模式和创意关卡状态。
+
 ## [1.18.4] - 2026-12-04
 
 ### 修复
@@ -569,6 +575,7 @@
 - 修复安卓部分区域无法自动收集、移除天尸诅咒不完整，以及过长命令结果挤出网页界面的问题。
 - 进入月夜无尽前检查屋顶无尽存档，避免未经提示直接覆盖。
 
+[unreleased]: https://github.com/yuchenxi2000/PGvZ-TAS/compare/v1.18.4...main
 [1.18.4]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.18.4
 [1.18.3]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.18.3
 [1.18.2]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.18.2

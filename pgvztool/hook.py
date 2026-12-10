@@ -3,7 +3,6 @@ PGvZTool 钩子集中管理
 所有 @HookTo 装饰的函数统一放在此文件中
 """
 import Lawn
-import Lawn.Creative
 import LawnMod
 import Sexy
 import Sexy.TodLib
@@ -12,7 +11,8 @@ import System
 from System.Runtime.CompilerServices import ConditionalWeakTable
 import clr
 import MonoMod.Cil
-from Mono.Cecil.Cil import OpCodes
+from Mono.Cecil import GenericInstanceMethod
+from Mono.Cecil.Cil import OpCodes, VariableDefinition
 from MonoMod.RuntimeDetour import ILHook
 from System.Reflection import BindingFlags
 from pgvz import *
@@ -744,24 +744,68 @@ def Zombie__UpdateZombieJalapenoHead(orig, zombie: Lawn.Zombie):
     if not cheat_option.jalapenoHeadNoExplode:
         orig(zombie)
 
-# 隐形僵尸关卡僵尸显形。显形方法是偷偷把关卡ID换成其他的。这样不用写一大堆代码
-@LawnMod.MonoModUtils.HookTo(Lawn.Zombie.Draw)
-def Zombie__Draw(orig, zombie: Lawn.Zombie, graphics: Sexy.Graphics):
-    mApp = zombie.mApp
-    gameMode = mApp.mGameMode
-    creativeLevel = mApp.mCreativeLevel
-    creative_invisighoul = creativeLevel is not None and \
-        creativeLevel.GetComponent[Lawn.Creative.CSInvisibleZombie]() is not None
-    level_is_invisighoul = mApp.mGameMode == Lawn.GameMode.ChallengeInvisighoul or creative_invisighoul
-    if level_is_invisighoul and cheat_option.visibleGhoul:
-        mApp.mGameMode = Lawn.GameMode.ChallengeBobsledBonanza
-        if creative_invisighoul:
-            mApp.mCreativeLevel = None  # type: ignore
-    orig(zombie, graphics)
-    if level_is_invisighoul and cheat_option.visibleGhoul:
-        mApp.mGameMode = gameMode
-        if creative_invisighoul:
-            mApp.mCreativeLevel = creativeLevel
+def _install_invisible_zombie_hooks():
+    flag_type = System.Func[System.Boolean]
+    should_reveal = flag_type(lambda: cheat_option.visibleGhoul)
+
+    def invisible_component_calls(il):
+        return [ins for ins in il.Body.Instructions
+                if ins.OpCode in (OpCodes.Call, OpCodes.Callvirt)
+                and isinstance(ins.Operand, GenericInstanceMethod)
+                and ins.Operand.DeclaringType.FullName == 'Lawn.Creative.CreativeLevel'
+                and ins.Operand.Name == 'GetComponent'
+                and ins.Operand.GenericArguments[0].FullName == 'Lawn.Creative.CSInvisibleZombie']
+
+    def reveal_when_hidden(cursor, component_call, revealed=None):
+        # 内置隐形关走分支，创意隐形关顺序执行，汇合后才检查 UI 僵尸。
+        visible_branch = component_call.Next
+        if visible_branch.OpCode not in (OpCodes.Brfalse, OpCodes.Brfalse_S):
+            raise ValueError('Unexpected visibility branch in Zombie.{}'.format(cursor.Method.Name))
+        cursor.Goto(visible_branch.Next, MonoMod.Cil.MoveType.AfterLabel)
+        cursor.EmitDelegate[flag_type](should_reveal)
+        if revealed is not None:
+            cursor.Emit(OpCodes.Dup)
+            cursor.Emit(OpCodes.Stloc, revealed)
+        cursor.Emit(OpCodes.Brtrue, visible_branch.Operand)
+
+    def reveal_body(il):
+        body_component, butter_component = invisible_component_calls(il)
+        revealed = VariableDefinition(il.Method.Module.TypeSystem.Boolean)
+        il.Body.Variables.Add(revealed)
+        cursor = MonoMod.Cil.ILCursor(il)
+        reveal_when_hidden(cursor, body_component, revealed)
+
+        # 保留植物僵尸的黄油贴图。显形后其余僵尸仅在没有黄油轨道时单独画贴图。
+        before_butter_component = list(il.Body.Instructions)[:il.IndexOf(butter_component)]
+        zombotany_call = next(ins for ins in reversed(before_butter_component)
+                              if ins.OpCode == OpCodes.Call and ins.Operand.Name == 'IsZombotany'
+                              and ins.Operand.DeclaringType.FullName == 'Lawn.Zombie')
+        butter_branch = butter_component.Next
+        if butter_branch.OpCode not in (OpCodes.Brtrue, OpCodes.Brtrue_S):
+            raise ValueError('Unexpected butter branch in Zombie.Draw')
+        cursor.Goto(butter_branch.Next)
+        check_butter_track = cursor.MarkLabel()
+        cursor.Goto(zombotany_call.Next.Next)
+        cursor.Emit(OpCodes.Ldloc, revealed)
+        cursor.Emit(OpCodes.Brtrue, check_butter_track)
+
+    def reveal_shadow(il):
+        component_call, = invisible_component_calls(il)
+        reveal_when_hidden(MonoMod.Cil.ILCursor(il), component_call)
+
+    zombie = clr.GetClrType(Lawn.Zombie)
+    hooks = []
+    try:
+        for name, edit in (('Draw', reveal_body), ('HasShadow', reveal_shadow)):
+            hooks.append(ILHook(zombie.GetMethod(name), MonoMod.Cil.ILContext.Manipulator(edit)))
+    except Exception:
+        for hook in reversed(hooks):
+            hook.Dispose()
+        raise
+    return hooks
+
+
+_invisible_zombie_hooks = _install_invisible_zombie_hooks()
 
 # 设置天气
 @LawnMod.MonoModUtils.HookTo(Lawn.Board.HasStorm)
