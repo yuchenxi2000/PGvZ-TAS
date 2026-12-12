@@ -1,5 +1,5 @@
 import typing, clr, abc
-from Sexy import Widget, TRect, Insets, WidgetContainer, FlagsMod, WidgetManager, Graphics, Image, ScrollWidget, DialogListener, Font, DialogButton, TPoint, SexyColor, ButtonListener, AchievementId, KeyCode, SexyChar, Buffer, _Touch, ButtonWidget, SexyVector2, Main, SexyAppBase, Dialog, UI_ORIENTATION, MusicInterface, ResourceManager, ScreenScales, SoundManager, Constants, MemoryImage, LayoutFlags, BufferNew, HyperlinkWidget, TriVertex
+from Sexy import Widget, TRect, Insets, WidgetContainer, FlagsMod, WidgetManager, Graphics, Image, ScrollWidget, DialogListener, Font, DialogButton, TPoint, SexyColor, ButtonListener, AchievementId, KeyCode, SexyChar, Buffer, _Touch, ButtonWidget, MemoryImage, SexyVector2, Main, SexyAppBase, Dialog, UI_ORIENTATION, MusicInterface, ResourceManager, ScreenScales, SoundManager, Constants, LayoutFlags, BufferNew, HyperlinkWidget, TriVertex
 from System.Collections.Generic import List_1, LinkedListNode_1, LinkedList_1, Dictionary_2, IReadOnlyList_1, IEnumerable_1
 from Microsoft.Xna.Framework import Color, Vector2, GameTime
 from System import Array_1, IEquatable_1, TimeSpan, DateTime, IComparable, Exception
@@ -845,6 +845,7 @@ class Board(Widget, AlmanacListener, ButtonListener):
     def InitZombieWaves(self) -> None: ...
     def InitZombieWavesForLevel(self, aForLevel: int) -> None: ...
     def IsCombatToolVisible(self, tool: GameObjectType) -> bool: ...
+    def IsCornRouletteDaveTalking(self) -> bool: ...
     def IsFinalScaryPotterStage(self) -> bool: ...
     def IsFinalSurvivalStage(self) -> bool: ...
     def IsFlagWave(self, theWaveNumber: int) -> bool: ...
@@ -1352,6 +1353,8 @@ class Challenge(StoreListener):
     mChallengeStateCounter : int
     mCloudCounter : Array_1[int]
     mConveyorBeltCounter : int
+    mCornRoulettePlayerCards : Array_1[CornRouletteCard]
+    mCornRouletteZombieCards : Array_1[CornRouletteCard]
     mGloveCounter : int
     mLastConveyorSeedType : SeedType
     mName : str
@@ -1409,22 +1412,26 @@ class Challenge(StoreListener):
     def CheckForCompleteArtChallenge(self, theGridX: int, theGridY: int) -> None: ...
     def ClearCursor(self) -> None: ...
     def CornRouletteActAI(self) -> bool: ...
-    def CornRouletteCountItem(self, theItem: SeedType, getPlayer: bool) -> int: ...
+    def CornRouletteAddCard(self, theSeedType: SeedType, toPlayer: bool) -> None: ...
+    def CornRouletteCancelBungeeState(self) -> None: ...
+    def CornRouletteCancelQueueCards(self) -> None: ...
+    def CornRouletteCardInterativeDisable(self) -> bool: ...
     def CornRouletteDealDamage(self, theDamage: int, damagePlayer: bool) -> None: ...
     def CornRouletteDraw(self, g: Graphics) -> None: ...
     def CornRouletteDrawBackdrop(self, g: Graphics) -> None: ...
-    def CornRouletteGetItem(self, theItem: SeedType, getPlayer: bool) -> SeedPacket: ...
-    def CornRouletteHasItem(self, theItem: SeedType, testPlayer: bool) -> bool: ...
+    def CornRouletteHasUsingCard(self) -> bool: ...
+    def CornRouletteInBungeeState(self) -> bool: ...
     def CornRouletteItemUsable(self, theSeedType: SeedType, byPlayer: bool) -> bool: ...
     def CornRouletteLoadProjectiles(self, theKernelPult: Plant, firstShow: bool, playerTurn: bool) -> None: ...
     def CornRouletteMakeChoice(self, choiceSelf: bool) -> None: ...
+    def CornRouletteMouseUp(self, x: int, y: int) -> None: ...
     def CornRoulettePickNextShoot(self, theKernelPult: Plant, firstShow: bool, byPlayer: bool) -> bool: ...
     def CornRouletteRecoverItemes(self, itemNum: int, toPlayer: bool) -> None: ...
     def CornRouletteRoundSetup(self) -> None: ...
     def CornRouletteStart(self) -> None: ...
-    def CornRouletteUpdate(self) -> None: ...
+    def CornRouletteUpdate(self) -> bool: ...
+    def CornRouletteUpdateHand(self) -> None: ...
     def CornRouletteUseItem(self, theSeedType: SeedType, byPlayer: bool) -> None: ...
-    def CornRouletteUsePacket(self, theSeedPacket: SeedPacket) -> None: ...
     def DrawArtChallenge(self, g: Graphics) -> None: ...
     def DrawBackdrop(self, g: Graphics) -> None: ...
     def DrawBeghouled(self, g: Graphics) -> None: ...
@@ -2145,7 +2152,8 @@ class Comics(typing.SupportsInt):
     CartoonFumeshroom : Comics # 20
     CartoonPuffshroom : Comics # 21
     CartoonIceshroom : Comics # 22
-    ComicsCount : Comics # 23
+    ImitaterBranch : Comics # 23
+    ComicsCount : Comics # 24
 
 
 class ComicSelector(LawnDialog):
@@ -2295,6 +2303,54 @@ class ContinueDialogs(typing.SupportsInt):
     # Values:
     ContinueDialog_Continue : ContinueDialogs # 0
     ContinueDialog_NewGame : ContinueDialogs # 1
+
+
+class CornRouletteCard:
+    def __init__(self, theBoard: Board) -> None: ...
+    CARD_SCALE : float
+    HOVER_PUSH : int
+    HOVER_PUSH_RANGE : int
+    HOVER_SCALE : float
+    mAlpha : float
+    mAngle : float
+    mApp : LawnApp
+    mBoard : Board
+    mCardIndex : int
+    mDragging : bool
+    mDrawGrey : bool
+    mEnable : bool
+    mEntering : bool
+    mExiting : bool
+    mHover : bool
+    mPlayerCard : bool
+    mPosX : float
+    mPosY : float
+    mScale : float
+    mSeedType : SeedType
+    mStateTicks : int
+    mUsing : bool
+    SLOT_SPACING : int
+    def Contains(self, x: int, y: int) -> bool: ...
+    def Draw(self, g: Graphics) -> None: ...
+    @staticmethod
+    def GetDescKey(theType: SeedType) -> str: ...
+    def GetImage(self) -> MemoryImage: ...
+    @staticmethod
+    def GetScale(count: int) -> float: ...
+    @staticmethod
+    def GetSlotAngle(count: int, index: int) -> float: ...
+    @staticmethod
+    def GetSlotX(count: int, index: int) -> int: ...
+    @staticmethod
+    def GetSlotY(count: int, index: int) -> int: ...
+    @staticmethod
+    def GetTitleKey(theType: SeedType) -> str: ...
+    def InFan(self) -> bool: ...
+    def PlayUseAnim(self) -> None: ...
+    def SetTarget(self, x: float, y: float, scale: float, angle: float) -> None: ...
+    def SetType(self, theType: SeedType, fromX: float, fromY: float) -> None: ...
+    def UnsuggestPlay(self) -> bool: ...
+    def Update(self) -> None: ...
 
 
 class CrazyDaveState(typing.SupportsInt):
@@ -3131,7 +3187,6 @@ class GameConstants:
     DOLPHIN_JUMP_TIME : int
     DRUMS_FADE_OUT_TIME : int
     DRUMS_FOG_FADE_OUT_TIME : int
-    ENABLE_CLASSIC_SEED_CHOOSER : bool
     FINAL_LEVEL : int
     FLAG_RAISE_TIME : int
     FOG_BLOW_RETURN_TIME : int
@@ -4001,6 +4056,7 @@ class GlobalMembersReanimIds(abc.ABC):
     ReanimTrackId_anim_shooting2 : str
     ReanimTrackId_anim_shooting3 : str
     ReanimTrackId_anim_shootinghigh : str
+    ReanimTrackId_anim_shootingover : str
     ReanimTrackId_anim_sleep : str
     ReanimTrackId_anim_smalltalk : str
     ReanimTrackId_anim_smash : str
@@ -5886,7 +5942,8 @@ class MusicTune(typing.SupportsInt):
     MainMusic : MusicTune # 15
     Drums : MusicTune # 16
     Hihats : MusicTune # 17
-    MusicTuneCount : MusicTune # 18
+    CornRoulette : MusicTune # 18
+    MusicTuneCount : MusicTune # 19
     None_ : MusicTune # -1
 
 
@@ -6808,6 +6865,7 @@ class PlantState(typing.SupportsInt):
     PlanternHenshinOver : PlantState # 77
     IceshroomCornRouletteWaiting : PlantState # 78
     MarigoldProducing : PlantState # 79
+    MagnetshroomPreparing : PlantState # 80
 
 
 class PlantSubClass(typing.SupportsInt):
@@ -6877,7 +6935,10 @@ class PlantVoice(abc.ABC):
         Special_Fumeshroom_Touch2_2 : PlantVoice.VoiceType # 36
         Special_Fumeshroom_Touch3_1 : PlantVoice.VoiceType # 37
         Special_Fumeshroom_Touch3_2 : PlantVoice.VoiceType # 38
-        NumSpecialTypes : PlantVoice.VoiceType # 39
+        Special_CornRoulette_Start : PlantVoice.VoiceType # 39
+        Special_CornRoulette_Shuffle : PlantVoice.VoiceType # 40
+        Special_CornRoulette_Plantern : PlantVoice.VoiceType # 41
+        NumSpecialTypes : PlantVoice.VoiceType # 42
 
 
 
@@ -6903,6 +6964,7 @@ class PlayerInfo:
     mAdventureModeHard : bool
     mCardGroup : Array_1[CardGroup]
     mChallengeRecords : Array_1[int]
+    mClassicSeedChooser : bool
     mCoinAutoCollect : bool
     mCoins : int
     mDidntPurchasePacketUpgrade : int
@@ -6968,12 +7030,6 @@ class PlayerInfo:
     def FirstRun(self) -> bool: ...
     @FirstRun.setter
     def FirstRun(self, value: bool) -> bool: ...
-    @property
-    def mClassicSeedChooser(self) -> bool: ...
-    @mClassicSeedChooser.setter
-    def mClassicSeedChooser(self, value: bool) -> bool: ...
-    @property
-    def mClassicSeedChooser_Save(self) -> clr.Reference[bool]: ...
     def AddCoins(self, theAmount: int) -> None: ...
     def DeleteUserFiles(self) -> None: ...
     def DeleteUserFilesAfterUnlock(self) -> None: ...
@@ -7592,6 +7648,7 @@ class SaveFileVersion(typing.SupportsInt):
     OptionClassicSeedChooser : SaveFileVersion # 18
     ClassicConveyorOffset : SaveFileVersion # 19
     MailboxState : SaveFileVersion # 20
+    CornRouletteCards : SaveFileVersion # 21
 
 
 class ScaryPotType(typing.SupportsInt):
@@ -7984,21 +8041,23 @@ class SeedType(typing.SupportsInt):
     CornRouletteChocolate : SeedType # 73
     CornRouletteFertilizer : SeedType # 74
     CornRouletteMagnifier : SeedType # 75
-    ZombieNormal : SeedType # 76
-    ZombieTrafficCone : SeedType # 77
-    ZombiePolevaulter : SeedType # 78
-    ZombiePail : SeedType # 79
-    ZombieLadder : SeedType # 80
-    ZombieDigger : SeedType # 81
-    ZombieBungee : SeedType # 82
-    ZombieFootball : SeedType # 83
-    ZombieBalloon : SeedType # 84
-    ZombieScreenDoor : SeedType # 85
-    Zomboni : SeedType # 86
-    ZombiePogo : SeedType # 87
-    ZombieDancer : SeedType # 88
-    ZombieGargantuar : SeedType # 89
-    ZombieImp : SeedType # 90
+    CornRouletteCrazyDave : SeedType # 76
+    CornRouletteWhiteChocolate : SeedType # 77
+    ZombieNormal : SeedType # 78
+    ZombieTrafficCone : SeedType # 79
+    ZombiePolevaulter : SeedType # 80
+    ZombiePail : SeedType # 81
+    ZombieLadder : SeedType # 82
+    ZombieDigger : SeedType # 83
+    ZombieBungee : SeedType # 84
+    ZombieFootball : SeedType # 85
+    ZombieBalloon : SeedType # 86
+    ZombieScreenDoor : SeedType # 87
+    Zomboni : SeedType # 88
+    ZombiePogo : SeedType # 89
+    ZombieDancer : SeedType # 90
+    ZombieGargantuar : SeedType # 91
+    ZombieImp : SeedType # 92
     ZombieCardFlag : SeedType # 536870912
     MindControlledCardFlag : SeedType # 1073741824
     None_ : SeedType # -1
@@ -8222,6 +8281,8 @@ class StoreItem(typing.SupportsInt):
     STORE_ITEM_CATTAIL_DRIVER_HYPNO : StoreItem # 38
     STORE_ITEM_CATTAIL_DRIVER : StoreItem # 39
     STORE_ITEM_FUMESHROOM_GNOME : StoreItem # 40
+    STORE_ITEM_FERTILIZER_100 : StoreItem # 41
+    STORE_ITEM_BUG_SPRAY_100 : StoreItem # 42
     STORE_ITEM_INVALID : StoreItem # -1
 
 

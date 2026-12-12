@@ -26,9 +26,9 @@ from .speed import speed_control
 from .sync import sync_reg
 from .overlay import (
     DrawPlantHpAll, DrawPlantCooldowns, DrawZombieHpAll, DrawCraterCooldowns,
-    DrawEasyPlaceUI, DrawSeedPacketNumbers, DrawWaveInfo, DrawSquirrel,
+    DrawEasyPlaceUI, DrawEasyPlacePortalSelection, DrawSeedPacketNumbers, DrawWaveInfo, DrawSquirrel,
     DrawTasButtons, DrawTasFrameCounter,
-    GetCombatToolRects, GetEasyPlaceRect, IsNativeBattleButtonAt,
+    GetCombatToolRects, IsNativeBattleButtonAt,
 )
 
 _BUILTIN_CHEAT_FIELDS = {5: 'autoCollect', 8: 'wontLose', 11: 'runBackground'}
@@ -1233,17 +1233,17 @@ def Board__HasShovel(orig, board: Lawn.Board):
 # 战斗道具的原生绘制和命中共用矩形入口。
 @LawnMod.MonoModUtils.HookTo(Lawn.Board.GetShovelButtonRect)
 def Board__GetShovelButtonRect(orig, board: Lawn.Board):
-    rects = GetCombatToolRects(board)
-    if rects is not None and 'shovel' in rects:
-        return rects['shovel']
+    rect = GetCombatToolRects(board).get('shovel')
+    if rect is not None:
+        return rect
     return orig(board)
 
 @LawnMod.MonoModUtils.HookTo(Lawn.Board.GetZenButtonRect)
 def Board__GetZenButtonRect(orig, board: Lawn.Board, object_type: Lawn.GameObjectType):
     if object_type == Lawn.GameObjectType.Glove:
-        rects = GetCombatToolRects(board)
-        if rects is not None and 'glove' in rects:
-            return rects['glove']
+        rect = GetCombatToolRects(board).get('glove')
+        if rect is not None:
+            return rect
     return orig(board, object_type)
 
 # 连续铲子
@@ -1275,7 +1275,7 @@ def Board__MouseDownInternal(orig, board: Lawn.Board, x: int, y: int, theClickCo
         placer.active = False
         return
     combat_tool_rects = GetCombatToolRects(board)
-    easy_place_rect = GetEasyPlaceRect(board, combat_tool_rects)
+    easy_place_rect = combat_tool_rects.get('easy_place')
     if easy_place_rect is not None and easy_place_rect.Contains(x, y) and placer.can_toggle(board):
         placer.toggle()
         return
@@ -1313,6 +1313,13 @@ def SeedBank__Draw(orig, seedbank: Lawn.SeedBank, g: Sexy.Graphics):
     if cheat_option.showSeedPacketNumbers:
         DrawSeedPacketNumbers(seedbank, g)
 
+# 铲子和手套在 BottomUi 批次绘制，正常战斗中早于场地对象。
+@LawnMod.MonoModUtils.HookTo(Lawn.Board.DrawShovel)
+def Board__DrawShovel(orig, board: Lawn.Board, g: Sexy.Graphics):
+    orig(board, g)
+    if placer.easyPlaceEnabled:
+        DrawEasyPlaceUI(board, g)
+
 # 垃圾桶。1.3.0 中方法未被内联优化，可直接挂钩。
 @LawnMod.MonoModUtils.HookTo(Lawn.Board.HasTrashcan)
 def Board__HasTrashcan(orig, board: Lawn.Board):
@@ -1341,10 +1348,9 @@ def Board__Draw(orig, board: Lawn.Board, g: Sexy.Graphics):
         DrawCraterCooldowns(board, g)
     if cheat_option.drawSquirrel:
         DrawSquirrel(board, g)
+    DrawEasyPlacePortalSelection(board, g)
     board.mCamera.ResetTransform(g)
     # 屏幕坐标空间
-    if placer.easyPlaceEnabled:
-        DrawEasyPlaceUI(board, g)
     if cheat_option.showWaveInfo:
         DrawWaveInfo(board, g)
     # TAS 按钮

@@ -1,6 +1,6 @@
 # 游戏渲染与坐标系统
 
-依据 PGvZ 1.4.3 的反编译源码核对。
+依据 PGvZ 1.4.3 的反编译源码核对。战斗道具绘制批次已按 1.4.5 复核。
 
 ## 三种坐标系统
 
@@ -45,11 +45,13 @@ screenY = (boardY - halfH) * Zoom + halfH + Camera.Y
 
 `LawnApp.DrawGame()` 调用 `WidgetManager.DrawScreen()` 按 Widget 顺序绘制。
 `Board.Draw()` 在 Camera 生效时绘制场地并恢复变换，商店或图鉴对话框打开时会直接返回。
-`DrawGameObjects()` 按渲染列表绘制。种子栏和顶部道具所在的 `TopUi`、进度条所在的
-`BottomUi` 会暂时恢复到未应用 Camera 的界面坐标，绘制完成后再应用场地变换。
+`DrawGameObjects()` 按渲染列表绘制。`BottomUi` 和 `TopUi` 都会暂时恢复到未应用
+Camera 的界面坐标。铲子和手套在 `BottomUi` 的 `Board.DrawShovel()` 中绘制，修改器
+在同一入口追加轻松放置按钮。正常战斗中，`BottomUi` 在植物和僵尸之前。时停会把
+`BottomUi` 提到场地对象之后，格子放大及恢复期间会跳过两批界面绘制。
 
-修改器把叠加层放在 `Board.Draw()` 原方法之后。先应用 Camera，绘制植物与僵尸血条、
-植物和弹坑冷却、松鼠提示。随后恢复界面坐标，绘制轻松放置、波次信息及 TAS 控件。
+其他叠加层在 `Board.Draw()` 原方法之后绘制。先应用 Camera，绘制植物与僵尸血条、
+植物和弹坑冷却、松鼠提示、轻松放置的传送门选中框。随后恢复界面坐标，绘制波次信息及 TAS 控件。
 此时仍处于 Board 的 Widget 绘制上下文，后续对话框可覆盖这些叠加层。
 
 绘制辅助函数位于 `pgvztool/overlay.py`。`pgvztool/hook.py` 管理 `Board.Draw()`、

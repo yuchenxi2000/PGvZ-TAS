@@ -41,9 +41,12 @@ class PlacerTests(unittest.TestCase):
             StageHas6Rows=lambda: False,
             mGridItems=types.SimpleNamespace(Add=items.append),
             mApp=NS(mGameScene=self.lawn.GameScenes.Playing, mGameMode=self.lawn.GameMode.Adventure,
-                    mPlayerInfo=NS(mClassicSeedChooser=False)),
+                    mPlayerInfo=NS(mClassicSeedChooser=False),
+                    IsSlotMachineLevel=lambda: False, IsSquirrelLevel=lambda: False),
             mCutScene=NS(IsInShovelTutorial=lambda: False),
             mX=100,
+            mSeedBank=NS(mX=0, mWidth=83, MouseHitTest=lambda x, y, result: False),
+            mStoreButton=None,
             mMenuButton=NS(mX=700, mY=3, mWidth=100, mHeight=45, mBtnNoDraw=False),
             mPauseButton=NS(mX=700, mY=48, mWidth=45, mHeight=45, mBtnNoDraw=False),
             mAccelerateButton=NS(mX=755, mY=48, mWidth=45, mHeight=45, mBtnNoDraw=False),
@@ -54,20 +57,24 @@ class PlacerTests(unittest.TestCase):
             mCursorObject=NS(_magnifier=False, mCursorType=self.lawn.CursorType.Normal),
         )
         self.items = items
+        self.lawn.HitResult = object
         self.lawn.Board = types.SimpleNamespace(MakeRenderOrder=lambda *args: args)
         self.lawn.GridItem = types.SimpleNamespace(
             GetNewGridItem=lambda: types.SimpleNamespace(mSunCount=0),
         )
         namespace = {
             'Lawn': self.lawn, 'Enum': enum.Enum, 'Serializable': object,
+            'clr': NS(Reference={self.lawn.HitResult: lambda: NS()}),
             'Sexy': NS(
                 TRect=Rect, Graphics=object,
-                Constants=NS(UIShovelButtonPosition=NS(Y=3), ZenGardenButton_Glove_Offset=NS(X=-4),
+                Constants=NS(UIShovelButtonPosition=NS(Y=3), ZenGardenButton_Glove_Offset=NS(X=-4, Y=-4),
                              Board_Offset_AspectRatio_Correction=100, UISunBankPositionX=119,
-                             UIProgressMeterPosition=NS(X=450), BackBufferSize=NS(Y=1000)),
+                             UIProgressMeterPosition=NS(X=450)),
                 AtlasResources=NS(IMAGE_SHOVELBANK_ZEN=NS(mWidth=70, mHeight=72),
                                   IMAGE_SHOVEL_PLANTGIRL=NS(mWidth=76), IMAGE_GLOVE_PLANTGIRL=NS(mWidth=96),
-                                  IMAGE_DAN_SUNBANK=NS(mWidth=143)),
+                                  IMAGE_DAN_SUNBANK=NS(mWidth=143),
+                                  IMAGE_FLAGMETER=NS(GetCelWidth=lambda: 237),
+                                  IMAGE_FLAGMETERPARTS=NS(GetCelWidth=lambda: 38)),
             ),
             'tas_manager': NS(can_use=lambda *args: False), 'cheat_option': NS(tasEnabled=False),
             'GetBoard': lambda: self.board,
@@ -88,8 +95,8 @@ class PlacerTests(unittest.TestCase):
         self.placer.easyPlaceMode = 'griditem'
         self.placer.gridItemType = self.lawn.GridItemType.ScaryPot
 
-        self.load_functions('overlay.py', '_is_battle_ui_scene', 'GetCombatToolRects',
-                            'GetEasyPlaceRect', 'IsNativeBattleButtonAt', 'DrawEasyPlaceUI')
+        self.load_functions('overlay.py', '_is_battle_ui_scene', '_layout_combat_tool_row',
+                            'GetCombatToolRects', 'IsNativeBattleButtonAt', 'DrawEasyPlaceUI')
 
     def load_functions(self, file, *names):
         tree = ast.parse((ROOT / 'pgvztool' / file).read_text(encoding='utf-8'))
@@ -159,7 +166,7 @@ class PlacerTests(unittest.TestCase):
         # The native view hides the button, so no Graphics calls should be made.
         self.namespace['DrawEasyPlaceUI'](self.board, None)
 
-    def test_layout_keeps_visible_tools_in_the_middle_except_for_the_third_tool(self):
+    def test_mobile_layout_moves_third_tool_between_progress_and_menu(self):
         tool_type = self.lawn.GameObjectType
         layout = self.namespace['GetCombatToolRects']
         for shovel in (False, True):
@@ -182,13 +189,49 @@ class PlacerTests(unittest.TestCase):
                                 continue
                             x = rects[name].mX
                             if name == 'easy_place' and shovel and glove:
-                                self.assertGreater(x, 800)
-                                self.assertLess(x + right, 900)
+                                self.assertGreater(x, 615)
+                                self.assertLess(x + right, 700)
                             else:
                                 footprints.append((x + left, x + right))
                         self.assertTrue(all(162 < left < right < 350 for left, right in footprints))
                         for first, second in zip(footprints, footprints[1:]):
                             self.assertLess(first[1], second[0])
+
+    def use_desktop_layout(self, seed_bank_width):
+        self.board.mApp.mPlayerInfo.mClassicSeedChooser = True
+        self.board.mSeedBank.mX = 10
+        self.board.mSeedBank.mWidth = seed_bank_width
+        self.board.mMenuButton.mX = 780
+        self.board.mPauseButton.mX = 780
+        self.board.mAccelerateButton.mX = 835
+
+    def test_desktop_layout_fits_the_full_seed_bank_and_conveyor(self):
+        tool_type = self.lawn.GameObjectType
+        layout = self.namespace['GetCombatToolRects']
+        self.visible_tools.update((tool_type.Shovel, tool_type.Glove))
+        for bank_width in (446, 558, 599):
+            with self.subTest(bank_width=bank_width):
+                self.use_desktop_layout(bank_width)
+                rects = layout(self.board)
+                easy, shovel, glove = (rects[name] for name in ('easy_place', 'shovel', 'glove'))
+                self.assertEqual(easy.mX, -80)
+                self.assertLess(easy.mX + easy.mWidth, self.board.mSeedBank.mX)
+                self.assertGreaterEqual(shovel.mX - 7, self.board.mSeedBank.mX + bank_width)
+                self.assertLess(shovel.mX + shovel.mWidth, glove.mX)
+                self.assertLessEqual(glove.mX + 92, self.board.mMenuButton.mX)
+
+    def test_desktop_card_and_taco_clicks_work_while_easy_place_is_active(self):
+        self.use_desktop_layout(599)
+        hook = self.mouse_hook()
+        self.board.mSeedBank.MouseHitTest = lambda x, y, result: x == 150 and y == 25
+        self.placer.active = True
+        calls = []
+        original = lambda *args: calls.append(args)
+        hook(original, self.board, 150, 25, 1, False)
+        self.assertEqual(calls, [(self.board, 150, 25, 1, False)])
+        hook(original, self.board, -50, 25, 1, False)
+        self.assertFalse(self.placer.active)
+        self.assertEqual(len(calls), 1)
 
     def test_native_rect_hooks_share_layout_and_keep_tutorial_position(self):
         self.load_functions('hook.py', 'Board__GetShovelButtonRect', 'Board__GetZenButtonRect')
@@ -223,6 +266,8 @@ class PlacerTests(unittest.TestCase):
         self.assertTrue(self.placer.active)
 
     def test_easy_place_draw_uses_the_same_rect_as_input(self):
+        self.load_functions('hook.py', 'Board__DrawShovel')
+        draw_shovel = self.namespace['Board__DrawShovel']
         tool_type = self.lawn.GameObjectType
         self.visible_tools.update((tool_type.Shovel, tool_type.Glove))
         sexy = self.namespace['Sexy']
@@ -231,9 +276,13 @@ class PlacerTests(unittest.TestCase):
         self.placer.active = False
         draws = []
         graphics = NS(DrawImage=lambda *args: draws.append(args), SetColorizeImages=lambda _: None)
-        for expected_x in (815, 262):
-            self.namespace['DrawEasyPlaceUI'](self.board, graphics)
-            self.assertEqual(draws.pop(), (sexy.AtlasResources.IMAGE_SHOVELBANK_ZEN, expected_x, 3))
+        for expected_x in (622, 262):
+            draw_shovel(lambda *args: draws.append('native tools'), self.board, graphics)
+            self.assertEqual(draws, [
+                'native tools',
+                (sexy.AtlasResources.IMAGE_SHOVELBANK_ZEN, expected_x, 4),
+            ])
+            draws.clear()
             self.visible_tools.discard(tool_type.Glove)
 
     def test_native_buttons_keep_their_clicks_while_easy_place_is_active(self):

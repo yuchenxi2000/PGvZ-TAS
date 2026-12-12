@@ -29,7 +29,7 @@ Wait for “Ready” in the header before using the regular controls. [Installat
 
 - **Common cheats**: Free plants, plant anywhere, plant/zombie invincibility, stop spawning, and dozens more toggles
 - **Item placement**: Select plant/zombie/item types and properties in the web UI, then click to place them on the field
-- **Quick place**: In Board, turn on “Enable Easy Place” and set “Easy Place Mode,” then click the Taco icon in-game. When both the shovel and glove are visible, look to the right of the menu. On PC, left-click to place and right-click to exit. On Android, tap the board to place and tap the Taco icon again to exit.
+- **Quick place**: In Board, turn on “Enable Easy Place” and set “Easy Place Mode,” then click the Taco icon in-game. In the desktop layout, the icon is to the left of the horizontal seed bank. In the mobile layout, it is between the sun counter and the progress meter, or between the meter and the menu when both the shovel and glove are visible. On PC, left-click to place and right-click to exit. On Android, tap the board to place and tap the Taco icon again to exit.
 - **TAS tool**: In Basics, turn on “Enable TAS” in “Common Cheats.” The bottom-right corner shows Save, Undo (save the current state first if playing live), Redo, Adv (advance one frame and pause), and a frame counter.
 - **Custom keybinds**: Rebind seed packet selection, shovel, glove, quick place, TAS actions, pause and other keys. Common non-English input methods are supported. See [docs/mod/user-guide/keybinds.md](docs/mod/user-guide/keybinds.md)
 

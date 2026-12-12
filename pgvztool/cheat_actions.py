@@ -241,7 +241,7 @@ class CheatActions:
         elif lawnapp.IsSurvivalHell(gamemode):
             if playerinfo.mChallengeRecords[idx] < 10:
                 playerinfo.mChallengeRecords[idx] = 10
-        elif not lawnapp.IsSurvivalEndless(gamemode) and not lawnapp.IsEndlessScaryPotter(gamemode) and not lawnapp.IsEndlessIZombie(gamemode):
+        elif not lawnapp.IsSurvivalEndless(gamemode) and not lawnapp.IsEndlessScaryPotter(gamemode) and not lawnapp.IsEndlessIZombie(gamemode) and not gamemode == Lawn.GameMode.CornRouletteEndless:
             if playerinfo.mChallengeRecords[idx] < 1:
                 playerinfo.mChallengeRecords[idx] = 1
 
@@ -302,8 +302,8 @@ class CheatActions:
             (Lawn.StoreItem.STORE_ITEM_PLANT_COBCANNON, 1),          # 紫卡：玉米加农炮
             (Lawn.StoreItem.STORE_ITEM_PLANT_IMITATER, 1),           # 模仿者
             (Lawn.StoreItem.STORE_ITEM_GOLD_WATERINGCAN, 2),         # 花园用具：钻石水壶，购买状态需要填2
-            (Lawn.StoreItem.STORE_ITEM_FERTILIZER, 1020),            # 花园用具：花肥
-            (Lawn.StoreItem.STORE_ITEM_BUG_SPRAY, 1020),             # 花园用具：杀虫剂
+            (Lawn.StoreItem.STORE_ITEM_FERTILIZER, 1100),            # 花园用具：花肥
+            (Lawn.StoreItem.STORE_ITEM_BUG_SPRAY, 1100),             # 花园用具：杀虫剂
             (Lawn.StoreItem.STORE_ITEM_PHONOGRAPH, 1),               # 花园用具：留声机
             (Lawn.StoreItem.STORE_ITEM_GARDENING_GLOVE, 1),          # 花园用具：园艺手套
             (Lawn.StoreItem.STORE_ITEM_MUSHROOM_GARDEN, 1),          # 花园：蘑菇园

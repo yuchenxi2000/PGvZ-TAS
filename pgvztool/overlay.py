@@ -2,6 +2,7 @@
 
 挂钩注册和 Camera 变换由 hook.py 负责；本模块提供布局和绘制辅助函数。
 """
+import clr
 import Lawn
 import Sexy
 import Sexy.TodLib
@@ -332,80 +333,82 @@ def _is_battle_ui_scene(board: Lawn.Board):
         Lawn.GameMode.Upsell, Lawn.GameMode.Intro,
     )
 
+def _layout_combat_tool_row(rects, tools, left, right, y, width, height):
+    if not tools:
+        return
+    span = sum(end - start for _, start, end in tools)
+    gap_count = len(tools) - 1
+    gap = COMBAT_TOOL_GAP
+    if gap_count:
+        gap = min(gap, (right - left - span) // gap_count)
+    x = (left + right - span - gap * gap_count) // 2
+    for tool, start, end in tools:
+        rects[tool] = Sexy.TRect(x - start, y, width, height)
+        x += end - start + gap
+
 def GetCombatToolRects(board: Lawn.Board):
-    if (not _is_battle_ui_scene(board) or board.mApp.mPlayerInfo.mClassicSeedChooser
-            or board.mCutScene.IsInShovelTutorial()):
-        return None
+    rects = {}
+    if not _is_battle_ui_scene(board):
+        return rects
 
     images = Sexy.AtlasResources
     constants = Sexy.Constants
     base = images.IMAGE_SHOVELBANK_ZEN
     width, height = base.mWidth, base.mHeight
-    y = constants.UIShovelButtonPosition.Y
-    # 相对底座的左右绘制边界。手套图标比底座宽，拿起道具时仍为图标保留位置。
-    middle = []
-    if board.IsCombatToolVisible(Lawn.GameObjectType.Shovel):
-        middle.append(('shovel', -7, max(width, images.IMAGE_SHOVEL_PLANTGIRL.mWidth - 7)))
-    if board.IsCombatToolVisible(Lawn.GameObjectType.Glove):
-        glove_x = constants.ZenGardenButton_Glove_Offset.X
-        middle.append(('glove', min(0, glove_x), max(width, glove_x + images.IMAGE_GLOVE_PLANTGIRL.mWidth)))
-    easy_place_visible = placer.easyPlaceEnabled and not placer.is_grid_focus_active(board)
-    easy_place_on_right = easy_place_visible and len(middle) == 2
-    if easy_place_visible and not easy_place_on_right:
-        middle.append(('easy_place', 0, width))
+    offset = constants.Board_Offset_AspectRatio_Correction
+    glove_offset = constants.ZenGardenButton_Glove_Offset
+    y = max(constants.UIShovelButtonPosition.Y, -glove_offset.Y)
+    tutorial = board.mCutScene.IsInShovelTutorial()
+    tools = []
+    # 图标可伸出底座，拿起道具后也保留其绘制宽度。
+    if not tutorial and board.IsCombatToolVisible(Lawn.GameObjectType.Shovel):
+        tools.append(('shovel', -7, max(width, images.IMAGE_SHOVEL_PLANTGIRL.mWidth - 7)))
+    if not tutorial and board.IsCombatToolVisible(Lawn.GameObjectType.Glove):
+        glove_x = glove_offset.X
+        tools.append(('glove', min(0, glove_x), max(width, glove_x + images.IMAGE_GLOVE_PLANTGIRL.mWidth)))
+    easy_place = placer.easyPlaceEnabled and not placer.is_grid_focus_active(board)
 
-    rects = {}
-    if middle:
-        # 保留阳光栏和进度条的常规位置，避免传送带或进度条出现时道具跳位。
-        offset = constants.Board_Offset_AspectRatio_Correction
-        left = constants.UISunBankPositionX - offset + images.IMAGE_DAN_SUNBANK.mWidth
-        right = constants.UIProgressMeterPosition.X - offset
-        group_width = sum(end - start for _, start, end in middle) + COMBAT_TOOL_GAP * (len(middle) - 1)
-        x = (left + right - group_width) // 2
-        for tool, start, end in middle:
-            rects[tool] = Sexy.TRect(x - start, y, width, height)
-            x += end - start + COMBAT_TOOL_GAP
+    if board.mApp.mPlayerInfo.mClassicSeedChooser:
+        seed_bank = board.mSeedBank
+        if easy_place:
+            rects['easy_place'] = Sexy.TRect((seed_bank.mX - offset - width) // 2, y, width, height)
+        left = seed_bank.mX + seed_bank.mWidth
+        if board.mApp.IsSlotMachineLevel() or board.mApp.IsSquirrelLevel():
+            left = max(left, 600)  # 与原生铲子位置一起避开特殊玩法的上方界面。
+        _layout_combat_tool_row(rects, tools, left, board.mMenuButton.mX, y, width, height)
+        return rects
 
-    if easy_place_on_right:
-        menu = board.mMenuButton
-        left = menu.mX + menu.mWidth
-        right = constants.BackBufferSize.Y - board.mX
-        rects['easy_place'] = Sexy.TRect((left + right - width) // 2, y, width, height)
+    # 预留阳光栏和进度条，避免传送带和进度条显示状态影响道具位置。
+    left = constants.UISunBankPositionX - offset + images.IMAGE_DAN_SUNBANK.mWidth
+    right = constants.UIProgressMeterPosition.X - offset
+    if easy_place and (tutorial or len(tools) == 2):
+        # 旗帜从进度条右缘前 10 像素起绘，图块可向右伸出。
+        meter_end = right + images.IMAGE_FLAGMETER.GetCelWidth() + images.IMAGE_FLAGMETERPARTS.GetCelWidth() - 10
+        rects['easy_place'] = Sexy.TRect((meter_end + board.mMenuButton.mX - width) // 2, y, width, height)
+    elif easy_place:
+        tools.append(('easy_place', 0, width))
+    _layout_combat_tool_row(rects, tools, left, right, y, width, height)
     return rects
 
-def GetEasyPlaceRect(board: Lawn.Board, combat_tool_rects):
-    if combat_tool_rects is not None:
-        return combat_tool_rects.get('easy_place')
-    if not placer.easyPlaceEnabled or placer.is_grid_focus_active(board) or not _is_battle_ui_scene(board):
-        return None
-
-    # 统一排版只用于非经典战斗界面，其他场景沿用原先的位置。
-    shovel_rect = board.GetShovelButtonRect()
-    visible_rects = []
-    if board.IsCombatToolVisible(Lawn.GameObjectType.Shovel):
-        visible_rects.append(shovel_rect)
-    if board.IsCombatToolVisible(Lawn.GameObjectType.Glove):
-        visible_rects.append(board.GetZenButtonRect(Lawn.GameObjectType.Glove))
-    x = shovel_rect.mX
-    if visible_rects:
-        x = max(rect.mX + rect.mWidth for rect in visible_rects) + max(0, 90 - shovel_rect.mWidth)
-    return Sexy.TRect(x, shovel_rect.mY, shovel_rect.mWidth, shovel_rect.mHeight)
-
 def IsNativeBattleButtonAt(board: Lawn.Board, rects, x: int, y: int):
-    if rects is None:
-        return False
-    for tool in ('shovel', 'glove'):
-        rect = rects.get(tool)
-        if rect is not None and rect.Contains(x, y):
-            return True
-    for button in (board.mMenuButton, board.mPauseButton, board.mAccelerateButton):
+    for button in (board.mMenuButton, board.mPauseButton, board.mAccelerateButton, board.mStoreButton):
         if (button is not None and not button.mBtnNoDraw
                 and button.mX <= x < button.mX + button.mWidth and button.mY <= y < button.mY + button.mHeight):
             return True
-    return False
+    for tool, object_type in (('shovel', Lawn.GameObjectType.Shovel), ('glove', Lawn.GameObjectType.Glove)):
+        rect = rects.get(tool)
+        if rect is None and board.IsCombatToolVisible(object_type):
+            # 铲子教学时仍按原生矩形交互。
+            if tool == 'shovel':
+                rect = board.GetShovelButtonRect()
+            else:
+                rect = board.GetZenButtonRect(object_type)
+        if rect is not None and rect.Contains(x, y):
+            return True
+    return board.mSeedBank.MouseHitTest(x, y, clr.Reference[Lawn.HitResult]())
 
 def DrawEasyPlaceUI(board: Lawn.Board, g: Sexy.Graphics):
-    rect = GetEasyPlaceRect(board, GetCombatToolRects(board))
+    rect = GetCombatToolRects(board).get('easy_place')
     if rect is None:
         return
 
@@ -423,11 +426,15 @@ def DrawEasyPlaceUI(board: Lawn.Board, g: Sexy.Graphics):
     )
     g.SetColorizeImages(False)
 
-    if placer.easyPlaceMode == 'portal' and placer.portal_placer.isSelected():
-        g.SetColorizeImages(True)
-        g.SetColor(Sexy.SexyColor(255, 0, 0).Color)
-        g.DrawRect(placer.portal_placer.select_portal_rect)
-        g.SetColorizeImages(False)
+def DrawEasyPlacePortalSelection(board: Lawn.Board, g: Sexy.Graphics):
+    if (not placer.easyPlaceEnabled or placer.easyPlaceMode != 'portal'
+            or not placer.portal_placer.isSelected() or not _is_battle_ui_scene(board)
+            or placer.is_grid_focus_active(board)):
+        return
+    g.SetColorizeImages(True)
+    g.SetColor(Sexy.SexyColor(255, 0, 0).Color)
+    g.DrawRect(placer.portal_placer.select_portal_rect)
+    g.SetColorizeImages(False)
 
 def DrawSeedPacketNumbers(seedbank: Lawn.SeedBank, g: Sexy.Graphics):
     board = seedbank.mBoard

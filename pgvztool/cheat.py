@@ -343,15 +343,25 @@ script_mushroom_awake.Off()
 
 # 自动补货
 def ScriptAutoRestock():
-    playerInfo = GetLawnApp().mPlayerInfo
-    if 1000 <= playerInfo.mPurchases[14] <= 1015:
-        while playerInfo.mPurchases[14] <= 1015 and playerInfo.mCoins >= 75:
-            playerInfo.mPurchases[14] += 5
-            playerInfo.mCoins -= 75
-    if 1000 <= playerInfo.mPurchases[15] <= 1015:
-        while playerInfo.mPurchases[15] <= 1015 and playerInfo.mCoins >= 100:
-            playerInfo.mPurchases[15] += 5
-            playerInfo.mCoins -= 100
+    player_info = GetLawnApp().mPlayerInfo
+    for item, bulk_item in (
+        (Lawn.StoreItem.STORE_ITEM_FERTILIZER, Lawn.StoreItem.STORE_ITEM_FERTILIZER_100),
+        (Lawn.StoreItem.STORE_ITEM_BUG_SPRAY, Lawn.StoreItem.STORE_ITEM_BUG_SPRAY_100),
+    ):
+        index = int(item)
+        if not 1000 <= player_info.mPurchases[index] <= 1015:
+            continue
+
+        bulk_price = Lawn.StoreScreen.GetItemCost(bulk_item)
+        if player_info.mCoins >= bulk_price:
+            player_info.mPurchases[index] += 100
+            player_info.mCoins -= bulk_price
+            continue
+
+        price = Lawn.StoreScreen.GetItemCost(item)
+        while player_info.mPurchases[index] <= 1015 and player_info.mCoins >= price:
+            player_info.mPurchases[index] += 5
+            player_info.mCoins -= price
 conf_auto_restock = ScriptConf(
     runmode=ScriptRunMode.FOREVER,
     runcond=lambda: GetLawnApp().mGameMode in (
