@@ -79,7 +79,7 @@ Undo：回到上一个保存点。从实时游玩状态第一次回退时，会�
 Redo：前进到下一个保存点
 Adv：逐帧，运行一帧后暂停
 
-右下角还会显示 Frame 计数器，可用于精确控制操作时机。
+按钮下方用 t 显示游戏时间，保留两位小数。每 100 帧对应 1.00 秒。
 
 ===== 自定义快捷键 =====
 
@@ -293,7 +293,7 @@ Undo — return to the previous save point. The first undo from live play saves 
 Redo — move forward to the next save point
 Adv — advance one frame, then pause
 
-A Frame counter is also shown for frame-precise play.
+Below the buttons, t shows in-game time to two decimal places. Every 100 frames is 1.00 second.
 
 ===== Custom Keybinds =====
 

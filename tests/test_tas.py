@@ -1,3 +1,4 @@
+import ast
 import importlib.util
 import json
 import os
@@ -340,6 +341,59 @@ class TasRecoveryTests(unittest.TestCase):
             another = self.tas.TasManager()
             another._init_save_dir()
             self.assertEqual(another._saveDir, expected)
+
+
+class TasOverlayTests(unittest.TestCase):
+    def test_classic_controls_clear_progress_meter_and_show_game_time(self):
+        class Button:
+            def __init__(self, button_id, board):
+                pass
+
+            def SetLabel(self, label):
+                self.label = label
+
+            def Resize(self, x, y, width, height):
+                self.mX, self.mY, self.mWidth, self.mHeight = x, y, width, height
+
+            def Update(self):
+                pass
+
+            def Draw(self, graphics):
+                pass
+
+        ns = types.SimpleNamespace
+        times = []
+        manager = ns(buttons=None, ACTION_LABELS=('Save', 'Undo', 'Redo', 'Adv'))
+        namespace = {
+            'Lawn': ns(Board=object, GameButton=Button),
+            'Sexy': ns(Graphics=object, Constants=ns(BOARD_HEIGHT=600),
+                       AtlasResources=ns(IMAGE_BUTTON_LEFT=ns(mHeight=45),
+                                         IMAGE_FLAGMETER=ns(GetCelHeight=lambda: 40)),
+                       Resources=ns(FONT_DWARVENTODCRAFT12=object()), SexyColor=lambda *args: args,
+                       TodLib=ns(DrawStringJustification=ns(Right='right'),
+                                 TodCommon=ns(TodDrawString=lambda g, text, x, y, *args: times.append((text, x, y))))),
+            'tas_manager': manager,
+        }
+        overlay = ROOT / 'pgvztool' / 'overlay.py'
+        tree = ast.parse(overlay.read_text(encoding='utf-8'))
+        draw = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'DrawTasUI')
+        exec(compile(ast.Module(body=[draw], type_ignores=[]), str(overlay), 'exec'), namespace)
+
+        player_info = ns(mClassicSeedChooser=True)
+        board = ns(mWidth=1000, mHeight=600, mMainCounter=1234, mApp=ns(mPlayerInfo=player_info))
+        namespace['DrawTasUI'](board, object())
+
+        self.assertEqual([(button.label, button.mX, button.mY) for button in manager.buttons],
+                         [('Save', 800, 344), ('Undo', 800, 391), ('Redo', 800, 438), ('Adv', 800, 485)])
+        self.assertEqual(times[-1], ('t: 12.34', 880, 530))
+
+        player_info.mClassicSeedChooser = False
+        board.mHeight = 500
+        board.mMainCounter = 100
+        namespace['DrawTasUI'](board, object())
+
+        self.assertEqual([button.mY for button in manager.buttons], [284, 331, 378, 425])
+        self.assertEqual(times[-1], ('t: 1.00', 880, 470))
 
 
 if __name__ == '__main__':

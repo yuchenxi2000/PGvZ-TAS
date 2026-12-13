@@ -1,6 +1,6 @@
 # 游戏渲染与坐标系统
 
-依据 PGvZ 1.4.3 的反编译源码核对。战斗道具绘制批次已按 1.4.5 复核。
+依据 PGvZ 1.4.3 的反编译源码核对。战斗道具绘制批次与种子栏叠加绘制已按 1.4.5 复核。
 
 ## 三种坐标系统
 
@@ -64,17 +64,21 @@ Camera 的界面坐标。铲子和手套在 `BottomUi` 的 `Board.DrawShovel()` 
 对敌我均按类型筛选。开启竖向血条时，屋顶及六行场景以六行格高限制长度，其余使用五行格高。
 脚本的 `IterAliveZombies()` 只枚举敌方。场地移除的敌我筛选见[GUI 协议](../../mod/internals/cheat-gui-protocol.md#场地移除)。
 
+PGvZ 1.4.5 经典布局下，首行普通僵尸在平地的碰撞框顶端约为 `y=50`，横向血条从 `y=70` 起绘。
+经典卡槽底座高 87 像素。僵尸移动到卡槽下方并满足血条显示条件时，`Board.Draw()` 之后绘制的血条会叠到卡槽上。
+
 ### 种子栏叠加绘制
 
 `SeedBank.Draw()` 在正常关卡中按以下顺序定位每张卡片：
 
 1. `SeedBank.BeginDraw()` 叠加种子栏的 `mX/mY`；
-2. 正式游戏场景中再减去 `Board_Offset_AspectRatio_Correction`；
+2. 手机版布局在正式游戏场景中再减去 `Board_Offset_AspectRatio_Correction`；
 3. `SeedPacket.BeginDraw()` 叠加卡片的 `mX/mY`；
-4. 传送带卡片还会在局部绘制坐标中使用 `mOffsetY`。
+4. 传送带卡片在手机版布局使用纵向的 `mOffsetY`，在电脑版（经典）布局使用横向的 `mClassicOffsetX`。
 
-卡槽叠加层应在 `SeedBank.Draw` 钩子的 `orig` 之后绘制。此时仍位于种子栏局部坐标，
-可直接使用 `SeedPacket.mX/mY/mOffsetY`；传送带模式需重新设置 `ConveyorBeltClipRect`，绘制后清除。
-不要在 `Board.Draw` 末尾复现种子栏变换，否则编号会脱离传送带的裁剪与绘制批次。
+卡槽编号在 `SeedBank.Draw` 钩子的 `orig` 之后绘制，沿用种子栏局部坐标。原生方法返回前会清除裁剪，
+因此绘制编号时要在 `SeedPacket.BeginDraw()` 之前重新应用对应布局的传送带裁剪。手机版使用
+`Constants.ConveyorBeltClipRect`。电脑版使用 `(90, 0, IMAGE_CLASSIC_CONVEYORBELT.GetCelWidth() - 1, BOARD_HEIGHT)`。
+编号绘制完成后恢复原裁剪区。
 老虎机关卡会在 `SeedPacket.DrawBackground()` 中改用 `Challenge.SlotMachineRect()` 的横向布局，
 不适用普通种子栏坐标。

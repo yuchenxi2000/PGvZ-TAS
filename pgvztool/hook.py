@@ -27,7 +27,7 @@ from .sync import sync_reg
 from .overlay import (
     DrawPlantHpAll, DrawPlantCooldowns, DrawZombieHpAll, DrawCraterCooldowns,
     DrawEasyPlaceUI, DrawEasyPlacePortalSelection, DrawSeedPacketNumbers, DrawWaveInfo, DrawSquirrel,
-    DrawTasButtons, DrawTasFrameCounter,
+    DrawTasUI,
     GetCombatToolRects, IsNativeBattleButtonAt, MovePlantSkillBelowEasyPlace,
 )
 
@@ -436,7 +436,9 @@ def Challenge__UpdateConveyorBelt(orig, challenge: Lawn.Challenge):
         orig(challenge)
         seedbank = challenge.mBoard.mSeedBank
         for i in range(seedbank.mNumPackets):
-            seedbank.mSeedPackets[i].mOffsetY = 0
+            packet = seedbank.mSeedPackets[i]
+            packet.mOffsetY = 0
+            packet.mClassicOffsetX = 0
     else:
         orig(challenge)
 
@@ -1362,10 +1364,9 @@ def Board__Draw(orig, board: Lawn.Board, g: Sexy.Graphics):
     # 屏幕坐标空间
     if cheat_option.showWaveInfo:
         DrawWaveInfo(board, g)
-    # TAS 按钮
+    # TAS 按钮和计时
     if tas_manager.can_use(board, cheat_option.tasEnabled):
-        DrawTasButtons(board, g)
-        DrawTasFrameCounter(board, g)
+        DrawTasUI(board, g)
 
 @LawnMod.MonoModUtils.HookTo(Sexy.WidgetManager.SetFocus)
 def WidgetManager__SetFocus(orig, widget_manager: Sexy.WidgetManager, widget: Sexy.Widget):

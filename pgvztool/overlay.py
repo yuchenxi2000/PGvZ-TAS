@@ -442,30 +442,42 @@ def DrawEasyPlacePortalSelection(board: Lawn.Board, g: Sexy.Graphics):
 
 def DrawSeedPacketNumbers(seedbank: Lawn.SeedBank, g: Sexy.Graphics):
     board = seedbank.mBoard
-    if board.mApp.mGameScene != Lawn.GameScenes.Playing or board.mApp.IsSlotMachineLevel():
+    app = board.mApp
+    if app.mGameScene != Lawn.GameScenes.Playing or app.IsSlotMachineLevel():
         return
     if board.mCutScene is not None and board.mCutScene.IsBeforePreloading():
         return
 
-    # SeedBank.Draw 返回时仍保持种子栏的局部坐标，直接沿用其变换与传送带裁剪。
-    if board.HasConveyorBeltSeedBank():
-        g.SetClipRect(Sexy.Constants.ConveyorBeltClipRect)
+    classic = app.mPlayerInfo.mClassicSeedChooser
+    conveyor = board.HasConveyorBeltSeedBank()
+    # SeedBank.Draw 返回时保留种子栏坐标，但已清除原生传送带裁剪。
+    previous_clip = g.GetClipRect()
+    if conveyor:
+        if classic:
+            width = Sexy.AtlasResources.IMAGE_CLASSIC_CONVEYORBELT.GetCelWidth() - 1
+            g.ClipRect(90, 0, width, Sexy.Constants.BOARD_HEIGHT)
+        else:
+            g.ClipRect(Sexy.Constants.ConveyorBeltClipRect)
     font = Sexy.Resources.FONT_DWARVENTODCRAFT12
     shadow_color = Sexy.SexyColor(0, 0, 0, 220)
     text_color = Sexy.SexyColor(255, 255, 255)
     justification = Sexy.TodLib.DrawStringJustification.LeftVerticalMiddle
-    for i in range(seedbank.mNumPackets):
-        packet = seedbank.mSeedPackets[i]
-        if packet.mPacketType == SeedTypeNone or not packet.BeginDraw(g):
-            continue
-        text = str(packet.mIndex + 1)
-        x = 3
-        y = packet.mOffsetY
-        Sexy.TodLib.TodCommon.TodDrawString(g, text, x + 1, y + 1, font, shadow_color, justification)
-        Sexy.TodLib.TodCommon.TodDrawString(g, text, x, y, font, text_color, justification)
-        packet.EndDraw(g)
-    if board.HasConveyorBeltSeedBank():
-        g.ClearClipRect()
+    try:
+        for i in range(seedbank.mNumPackets):
+            packet = seedbank.mSeedPackets[i]
+            if packet.mPacketType == SeedTypeNone or not packet.BeginDraw(g):
+                continue
+            try:
+                text = str(packet.mIndex + 1)
+                x = 3 + packet.mClassicOffsetX if classic else 3
+                y = 0 if classic else packet.mOffsetY
+                Sexy.TodLib.TodCommon.TodDrawString(g, text, x + 1, y + 1, font, shadow_color, justification)
+                Sexy.TodLib.TodCommon.TodDrawString(g, text, x, y, font, text_color, justification)
+            finally:
+                packet.EndDraw(g)
+    finally:
+        if conveyor:
+            g.mClipRect = previous_clip
 
 _translate_level_name = clr.GetClrType(Lawn.Board).Assembly.GetType(
     'Sexy.TodLib.TodStringFile'
@@ -551,34 +563,37 @@ def DrawSquirrel(board: Lawn.Board, g: Sexy.Graphics):
                 g.DrawRect(Sexy.TRect(mX + margin, mY + margin, 80 - 2 * margin, 100 - 2 * margin))
         g.SetColorizeImages(False)
 
-# TAS 按钮 — 右下角，懒初始化
-def DrawTasButtons(board: Lawn.Board, g: Sexy.Graphics):
-    if tas_manager.buttons is None:
-        btnH = Sexy.AtlasResources.IMAGE_BUTTON_LEFT.mHeight
-        tas_manager.buttons = []  # type: ignore
+# TAS 按钮和计时 — 右下角
+def DrawTasUI(board: Lawn.Board, g: Sexy.Graphics):
+    buttons = tas_manager.buttons
+    if buttons is None:
+        button_height = Sexy.AtlasResources.IMAGE_BUTTON_LEFT.mHeight
+        buttons = []
         for i, label in enumerate(tas_manager.ACTION_LABELS):
-            btn = Lawn.GameButton(9000 + i, board)
-            btn.mDrawStoneButton = True
-            btn.SetLabel(label)
-            btn.Resize(0, 0, 70, btnH)
-            tas_manager.buttons.append(btn)    # type: ignore
-    # 右下角竖排，等距
-    gap = 2
-    btnH = tas_manager.buttons[0].mHeight   # type: ignore
-    button_count = len(tas_manager.buttons)
-    totalH = btnH * button_count + gap * (button_count - 1)
-    baseX = board.mWidth - 200
-    baseY = board.mHeight - totalH - 30
-    for i, btn in enumerate(tas_manager.buttons):    # type: ignore
-        btn.Resize(baseX, baseY + i * (btnH + gap), 70, btnH)
-        btn.Update()
-        btn.Draw(g)
+            button = Lawn.GameButton(9000 + i, board)
+            button.mDrawStoneButton = True
+            button.SetLabel(label)
+            button.Resize(0, 0, 70, button_height)
+            buttons.append(button)
+        tas_manager.buttons = buttons
 
-def DrawTasFrameCounter(board: Lawn.Board, g: Sexy.Graphics):
-    """右下角显示 mMainCounter"""
+    bottom = board.mHeight
+    if board.mApp.mPlayerInfo.mClassicSeedChooser:
+        meter_height = Sexy.AtlasResources.IMAGE_FLAGMETER.GetCelHeight()
+        bottom = min(bottom, Sexy.Constants.BOARD_HEIGHT - meter_height)
+    time_y = bottom - 30
+    gap = 2
+    button_height = buttons[0].mHeight
+    total_height = button_height * len(buttons) + gap * (len(buttons) - 1)
+    button_x = board.mWidth - 200
+    button_top = time_y - total_height
+    for i, button in enumerate(buttons):
+        button.Resize(button_x, button_top + i * (button_height + gap), 70, button_height)
+        button.Update()
+        button.Draw(g)
+
     font = Sexy.Resources.FONT_DWARVENTODCRAFT12
     color = Sexy.SexyColor(255, 255, 255)
-    text = f'Frame: {board.mMainCounter}'
-    x = board.mWidth - 120
-    y = board.mHeight - 30
-    Sexy.TodLib.TodCommon.TodDrawString(g, text, x, y, font, color, Sexy.TodLib.DrawStringJustification.Right)
+    text = f't: {board.mMainCounter / 100:.2f}'
+    time_x = board.mWidth - 120
+    Sexy.TodLib.TodCommon.TodDrawString(g, text, time_x, time_y, font, color, Sexy.TodLib.DrawStringJustification.Right)

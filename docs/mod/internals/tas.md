@@ -8,7 +8,7 @@
 
 ## 界面
 
-勾选"启用 TAS"后，右下角出现四个竖排按钮和一个帧计数器：
+勾选「启用 TAS」后，右下角出现四个竖排按钮和游戏时间读数。
 
 | 按钮 | 功能 |
 |---|---|
@@ -19,7 +19,9 @@
 
 四个按钮的默认快捷键依次为 `u` / `i` / `o` / `p`，可通过 `keybinds.txt` 中的 `tas_save` / `tas_undo` / `tas_redo` / `tas_advance` 重新绑定，详见 [keybinds.md](../user-guide/keybinds.md)。
 
-下方显示 `Frame: {mMainCounter}`，方便定位时间点。
+按钮下方的 `t` 将 `mMainCounter` 按每 100 帧一秒换算为游戏时间，保留两位小数。
+例如 1234 帧显示为 `t: 12.34`，100 帧显示为 `t: 1.00`。
+经典布局以原生进度条底图的顶边为基准，将按钮和时间一起放在进度条上方。
 
 和通常的存档/读档不同，这里的 Save 和 Undo 操作一条**存档队列**而不是单个文件。每次 Save 在当前时间点新增一个存档；Undo 沿队列向过去回档，一直点一直往前回；Redo 是"撤销回档"——比如 Undo 两次后又想回到最初，点两次 Redo 即可。
 
@@ -116,7 +118,7 @@ live 状态的 Undo 包含“自动保存当前状态”和“加载上一存档
 |---|---|
 | `pgvztool/tas.py` | `TasManager` 类 + 协程脚本 |
 | `pgvztool/hook.py` | 绘制和点击挂钩，调用 TAS UI 辅助函数 |
-| `pgvztool/overlay.py` | 按钮创建/绘制 + 帧计数器绘制 |
+| `pgvztool/overlay.py` | TAS 按钮和游戏时间的布局与绘制 |
 | `pgvztool/cheat.py` | `tasEnabled` 开关 |
 
 ## 限制
