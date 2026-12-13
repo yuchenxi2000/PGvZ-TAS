@@ -148,6 +148,7 @@ _pgvztool_files = (
     'pgvztool/cheat.py',
     'pgvztool/cheat_actions.py',
     'pgvztool/dispatcher.py',
+    'pgvztool/easy_place_icons.py',
     'pgvztool/gui_http.py',
     'pgvztool/hook.py',
     'pgvztool/keybinds.py',

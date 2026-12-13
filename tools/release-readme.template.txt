@@ -59,10 +59,16 @@ PGvZTool v{{MOD_VERSION}} for PGvZ v{{GAME_VERSION}}
 
 1. 在「场地」页的「对象选择」卡片打开「启用轻松放置」。
 2. 设置「轻松放置模式」和要放置的对象。
-3. 进入关卡后点击游戏里的玉米饼（Taco）图标。铲子和手套同时显示时，图标在菜单右侧。
-4. PC：左键放置，右键退出轻松放置。
-5. 安卓：点按场地放置，再次点击玉米饼图标退出。
+3. 进入关卡后点击轻松放置按钮。图标随放置模式和所选对象变化。
+   电脑版布局中，按钮在横向卡槽左侧。手机版布局中，按钮通常在阳光栏与进度条之间，铲子和手套同时显示时在进度条与菜单之间。
+4. 在 PC 上左键放置，右键退出轻松放置。
+5. 在安卓上点按场地放置，再点轻松放置按钮退出。
 6. 在传送门关卡使用传送门模式时，先点击要移动的传送门，再点击可放置的空格子。
+7. 使用放大模式时，点击草坪格子放大，再次点击或按 Esc／返回恢复。
+
+===== 波数信息 =====
+
+在「关卡与显示」页打开「显示波数信息」。电脑版布局的波数和倒计时显示在钱栏与关卡名之间，空间不足时在钱栏左侧分三行显示。手机版布局中显示在进度条下方。
 
 ===== TAS 工具 =====
 
@@ -267,10 +273,16 @@ Option 2: manual install
 
 1. In the Board tab’s “Object Selection” card, turn on “Enable Easy Place.”
 2. Set “Easy Place Mode” and choose what to place.
-3. Enter a level and click the Taco icon. When both the shovel and glove are visible, look to the right of the menu.
-4. PC: left-click to place, right-click to exit.
-5. Android: tap the board to place and tap the Taco icon again to exit.
+3. Enter a level and click the Easy Place button. Its icon changes with the placement mode and selected object.
+   In the desktop layout, the button sits to the left of the horizontal seed bank. In the mobile layout, it usually sits between the sun counter and the progress meter. When both the shovel and glove are visible, it sits between the meter and the menu.
+4. On PC, left-click to place and right-click to exit Easy Place.
+5. On Android, tap the board to place and tap the Easy Place button again to exit.
 6. In a portal level, use Portal mode to select a portal, then choose an empty cell where it can be placed.
+7. In Zoom Mode, click or tap a lawn cell to zoom in. Click or tap again, press Esc, or use Back to restore the view.
+
+===== Wave Info =====
+
+In Stage & Display, turn on “Show Wave Info.” In the desktop layout, the wave count and timers sit between the coin counter and the level name. When space is tight, they appear on three lines to the left of the coin counter. In the mobile layout, they appear below the progress meter.
 
 ===== TAS Tool =====
 

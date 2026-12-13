@@ -52,6 +52,8 @@ class PlacerTests(unittest.TestCase):
             mAccelerateButton=NS(mX=755, mY=48, mWidth=45, mHeight=45, mBtnNoDraw=False),
             CanInteractWithBoardButtons=lambda: True,
             IsCombatToolVisible=self.visible_tools.__contains__,
+            mAgaveSkillDrawType=0,
+            mEndoflameSkillDrawType=0,
             canFocus=True, focusActive=False,
             # IronPython does not expose the game's internal mMagnifier field.
             mCursorObject=NS(_magnifier=False, mCursorType=self.lawn.CursorType.Normal),
@@ -106,7 +108,7 @@ class PlacerTests(unittest.TestCase):
                 node.decorator_list = []
                 statements.append(node)
             elif isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
-                if node.targets[0].id in ('COMBAT_TOOL_GAP', 'EASY_PLACE_UI_SCALE'):
+                if node.targets[0].id == 'COMBAT_TOOL_GAP':
                     statements.append(node)
         exec(compile(ast.Module(body=statements, type_ignores=[]), file, 'exec'), self.namespace)
 
@@ -246,6 +248,42 @@ class PlacerTests(unittest.TestCase):
         self.board.mCutScene.IsInShovelTutorial = lambda: True
         self.assertEqual(shovel(original, self.board), 'native')
 
+    def test_desktop_plant_skill_rects_follow_easy_place_visibility(self):
+        self.load_functions('overlay.py', 'MovePlantSkillBelowEasyPlace')
+        self.load_functions('hook.py', 'Board__GetAgaveSkillRect', 'Board__GetEndoflameSkillRect')
+        self.use_desktop_layout(599)
+        self.placer.active = False
+        for classic, enabled, focused, expected_y in (
+            (True, True, False, 82),
+            (True, False, False, 5),
+            (True, True, True, 5),
+            (False, True, False, 45),
+        ):
+            with self.subTest(classic=classic, enabled=enabled, focused=focused):
+                self.board.mApp.mPlayerInfo.mClassicSeedChooser = classic
+                self.placer.easyPlaceEnabled = enabled
+                self.board.focusActive = focused
+                for skill, offset in (('Agave', 0), ('Endoflame', 50)):
+                    x, y = (-95 + offset, 5) if classic else (20 + offset, 45)
+                    hook = self.namespace['Board__Get' + skill + 'SkillRect']
+                    rect = hook(lambda board: Rect(x, y, 50, 50), self.board)
+                    self.assertEqual((rect.mX, rect.mY, rect.mWidth, rect.mHeight), (x, expected_y, 50, 50))
+
+    def test_click_on_shifted_skill_cancel_reaches_the_native_handler(self):
+        self.use_desktop_layout(599)
+        hook = self.mouse_hook()
+        self.board.mAgaveSkillDrawType = self.board.mEndoflameSkillDrawType = 1
+        self.board.GetAgaveSkillRect = lambda: Rect(-95, 82, 50, 50)
+        self.board.GetEndoflameSkillRect = lambda: Rect(-45, 82, 50, 50)
+        for skill, x in (('Agave', -70), ('Endoflame', -20)):
+            with self.subTest(skill=skill):
+                self.board.CanCancelAgaveSkill = lambda: skill == 'Agave'
+                self.board.CanCancelEndoflameSkill = lambda: skill == 'Endoflame'
+                self.placer.active = True
+                calls = []
+                hook(lambda *args: calls.append(args), self.board, x, 107, 1, False)
+                self.assertEqual(calls, [(self.board, x, 107, 1, False)])
+
     def test_easy_place_click_follows_layout_changes_without_waiting_for_draw(self):
         hook = self.mouse_hook()
         tool_type = self.lawn.GameObjectType
@@ -271,16 +309,17 @@ class PlacerTests(unittest.TestCase):
         tool_type = self.lawn.GameObjectType
         self.visible_tools.update((tool_type.Shovel, tool_type.Glove))
         sexy = self.namespace['Sexy']
-        sexy.AtlasResources.IMAGE_TACO = object()
-        sexy.TodLib = NS(TodCommon=NS(TodDrawImageCenterScaledF=lambda *args: None))
         self.placer.active = False
         draws = []
-        graphics = NS(DrawImage=lambda *args: draws.append(args), SetColorizeImages=lambda _: None)
+        graphics = NS(DrawImage=lambda *args: draws.append(args))
+        self.namespace['DrawEasyPlaceIcon'] = lambda board, g, rect, placer: draws.append(
+            ('icon', board, g, rect.mX, rect.mY, placer))
         for expected_x in (622, 262):
             draw_shovel(lambda *args: draws.append('native tools'), self.board, graphics)
             self.assertEqual(draws, [
                 'native tools',
                 (sexy.AtlasResources.IMAGE_SHOVELBANK_ZEN, expected_x, 4),
+                ('icon', self.board, graphics, expected_x, 4, self.placer),
             ])
             draws.clear()
             self.visible_tools.discard(tool_type.Glove)

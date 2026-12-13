@@ -28,7 +28,7 @@ from .overlay import (
     DrawPlantHpAll, DrawPlantCooldowns, DrawZombieHpAll, DrawCraterCooldowns,
     DrawEasyPlaceUI, DrawEasyPlacePortalSelection, DrawSeedPacketNumbers, DrawWaveInfo, DrawSquirrel,
     DrawTasButtons, DrawTasFrameCounter,
-    GetCombatToolRects, IsNativeBattleButtonAt,
+    GetCombatToolRects, IsNativeBattleButtonAt, MovePlantSkillBelowEasyPlace,
 )
 
 _BUILTIN_CHEAT_FIELDS = {5: 'autoCollect', 8: 'wontLose', 11: 'runBackground'}
@@ -1245,6 +1245,15 @@ def Board__GetZenButtonRect(orig, board: Lawn.Board, object_type: Lawn.GameObjec
         if rect is not None:
             return rect
     return orig(board, object_type)
+
+# 技能绘制与原生取消技能的点击共用这两个矩形。
+@LawnMod.MonoModUtils.HookTo(Lawn.Board.GetAgaveSkillRect)
+def Board__GetAgaveSkillRect(orig, board: Lawn.Board):
+    return MovePlantSkillBelowEasyPlace(board, orig(board))
+
+@LawnMod.MonoModUtils.HookTo(Lawn.Board.GetEndoflameSkillRect)
+def Board__GetEndoflameSkillRect(orig, board: Lawn.Board):
+    return MovePlantSkillBelowEasyPlace(board, orig(board))
 
 # 连续铲子
 @LawnMod.MonoModUtils.HookTo(Lawn.Board.MouseDownWithTool)

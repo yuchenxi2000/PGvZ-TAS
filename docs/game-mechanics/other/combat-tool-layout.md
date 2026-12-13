@@ -8,12 +8,15 @@
 |---|---|---|
 | 铲子 | `Board.GetShovelButtonRect()` | `DrawShovel()`、`MouseHitTest()`、铲子教学箭头、电脑版的原生手套基准位置 |
 | 手套 | `Board.GetZenButtonRect(GameObjectType.Glove)` | `DrawZenButtons()` 以该矩形绘制底座、图标和冷却遮罩，`MouseHitTest()` 用它检测点击 |
+| 龙舌兰、火红莲技能 | `Board.GetAgaveSkillRect()`、`Board.GetEndoflameSkillRect()` | `DrawAgaveInfo()`、`DrawEndoflameInfo()` 绘制图标与冷却遮罩，`MouseUpInternal()` 用对应矩形检测取消技能的点击 |
 
-两个入口每次返回现算的 `TRect`。修改器在战斗场景挂钩这两个入口，由游戏继续处理绘制和命中。手套挂钩按 `Glove` 类型过滤，花园道具也调用同一个方法。铲子教学箭头只在进入教学状态时读取铲子的 X，教学阶段的战斗工具沿用原生矩形。
+这些入口每次返回现算的 `TRect`。修改器挂钩矩形入口，由游戏处理绘制和命中。手套挂钩按 `Glove` 类型过滤，花园道具也调用同一个方法。铲子教学箭头只在进入教学状态时读取铲子的 X，教学阶段的战斗工具沿用原生矩形。
 
 `GetCombatToolRects()` 按当前布局和可见道具计算三者的位置。轻松放置的绘制和点击都使用这个结果，切换开关后点击区即时更新。卡片、战斗道具、菜单、暂停和加速的点击交给游戏处理。
 
 轻松放置按钮在 `DrawShovel()` 末尾追加，与铲子和手套共用 `BottomUi` 批次。正常战斗中，植物和僵尸可以从前方遮住按钮。传送门选中框随场地 Camera 绘制。 [渲染与坐标系统](rendering.md#绘制钩子的层级)
+
+按钮读取当前放置模式及对象，两种布局都用 `SeedPacket.DrawSmallSeedPacket()` 绘制手机版植物和僵尸卡面。僵尸枚举通过 `ZombieCardFlag` 或 `MindControlledCardFlag` 转成种子类型，交给原生卡面绘制。魅惑香蒲和四种混种植物没有独立的小卡图块，使用 `IMAGE_SEEDPACKETS` 中机枪射手的紫色空卡。启用模仿者时使用同一图集的灰色空卡。卡面上的植物预览来自 `ReanimatorCache`，按可见范围裁切后缩放到卡面内。冰道图标沿用 `Board.DrawIce()` 的两张素材，将 `IMAGE_ICE_CAP` 叠在裁短的 `IMAGE_ICE` 左侧。
 
 ## 手机版布局
 
@@ -28,7 +31,9 @@
 `Apply500pMode(false)` 开启 `mClassicSeedChooser`。此时使用 1000×600 逻辑画幅，阳光显示并入横向卡槽。进度条在右下，底图起点为 `(800 - 格宽, BOARD_HEIGHT - 格高)`。菜单从 `x=780` 开始，右缘至逻辑画幅只留 20 像素。
 
 - 卡槽左端为 `SeedBank.mX=10`，逻辑画幅左端为 Board 局部 `x=-100`。轻松放置在这 110 像素中居中。原生 Widget 命中使用 `Board.FullRect` 覆盖这块区域，交给 `Board.MouseDownInternal()` 的仍是局部坐标，点击这里时 X 可以为负。
+- 轻松放置按钮显示时，龙舌兰和火红莲技能移到按钮下方 6 像素处，沿用原生横向顺序。关闭轻松放置后，技能图标和点击区域回到原位。
 - 铲子在左、手套在右，排在卡槽右缘与菜单之间。卡槽宽度取 `SeedBank.mWidth`，覆盖十卡槽和横向传送带。两者的最大宽度都是 599，剩余 171 像素。此时手套图标的左沿最多盖到铲子绘制范围内 2 像素，两个底座和点击区仍分开。老虎机和松鼠关从原生道具区 `x=600` 起留位。
+- 波数信息在钱栏右侧、关卡名左侧居中。钱栏以 `UICoinBankPosition` 为基准，关卡名靠右对齐到进度条左端前 7 像素。修改器按原生字体和当前语言测量关卡名，空位过窄时将波数和两种倒计时分三行排在钱栏与屏幕左缘之间。
 
 两种布局共用 `AtlasResources_600x1000`。铲子图标从底座左侧 7 像素处起绘；战斗手套图标宽 96 像素，从底座左侧 4 像素、上方 4 像素处起绘。修改器平时把底座顶边设为 `y=4`。原生震动仍会带动整组道具。
 

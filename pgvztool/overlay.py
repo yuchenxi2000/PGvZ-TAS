@@ -6,8 +6,10 @@ import clr
 import Lawn
 import Sexy
 import Sexy.TodLib
+from System import Array, Object
 from pgvz import GridToPixel, SeedTypeNone
 from .cheat import cheat_option
+from .easy_place_icons import DrawEasyPlaceIcon
 from .placer import placer
 from .tas import tas_manager
 
@@ -324,7 +326,6 @@ def DrawCraterCooldowns(board: Lawn.Board, g: Sexy.Graphics):
         g.DrawRect(bar_x, bar_y, CRATER_COOLDOWN_BAR_WIDTH, CRATER_COOLDOWN_BAR_HEIGHT)
         g.SetColorizeImages(False)
 
-EASY_PLACE_UI_SCALE = 0.7
 COMBAT_TOOL_GAP = 6
 
 def _is_battle_ui_scene(board: Lawn.Board):
@@ -390,6 +391,13 @@ def GetCombatToolRects(board: Lawn.Board):
     _layout_combat_tool_row(rects, tools, left, right, y, width, height)
     return rects
 
+def MovePlantSkillBelowEasyPlace(board: Lawn.Board, skill_rect: Sexy.TRect):
+    if board.mApp.mPlayerInfo.mClassicSeedChooser and placer.easyPlaceEnabled:
+        easy_place = GetCombatToolRects(board).get('easy_place')
+        if easy_place is not None:
+            skill_rect.mY = easy_place.mY + easy_place.mHeight + COMBAT_TOOL_GAP
+    return skill_rect
+
 def IsNativeBattleButtonAt(board: Lawn.Board, rects, x: int, y: int):
     for button in (board.mMenuButton, board.mPauseButton, board.mAccelerateButton, board.mStoreButton):
         if (button is not None and not button.mBtnNoDraw
@@ -405,6 +413,13 @@ def IsNativeBattleButtonAt(board: Lawn.Board, rects, x: int, y: int):
                 rect = board.GetZenButtonRect(object_type)
         if rect is not None and rect.Contains(x, y):
             return True
+    if board.mApp.mPlayerInfo.mClassicSeedChooser and 'easy_place' in rects:
+        if (board.mAgaveSkillDrawType != 0 and board.CanCancelAgaveSkill()
+                and board.GetAgaveSkillRect().Contains(x, y)):
+            return True
+        if (board.mEndoflameSkillDrawType != 0 and board.CanCancelEndoflameSkill()
+                and board.GetEndoflameSkillRect().Contains(x, y)):
+            return True
     return board.mSeedBank.MouseHitTest(x, y, clr.Reference[Lawn.HitResult]())
 
 def DrawEasyPlaceUI(board: Lawn.Board, g: Sexy.Graphics):
@@ -413,18 +428,7 @@ def DrawEasyPlaceUI(board: Lawn.Board, g: Sexy.Graphics):
         return
 
     g.DrawImage(Sexy.AtlasResources.IMAGE_SHOVELBANK_ZEN, rect.mX, rect.mY)
-    if placer.active:
-        g.SetColorizeImages(True)
-        g.SetColor(Sexy.SexyColor(200, 200, 200).Color)
-    Sexy.TodLib.TodCommon.TodDrawImageCenterScaledF(
-        g,
-        Sexy.AtlasResources.IMAGE_TACO,
-        float(rect.mX - 7),
-        float(rect.mY - 3),
-        EASY_PLACE_UI_SCALE,
-        EASY_PLACE_UI_SCALE,
-    )
-    g.SetColorizeImages(False)
+    DrawEasyPlaceIcon(board, g, rect, placer)
 
 def DrawEasyPlacePortalSelection(board: Lawn.Board, g: Sexy.Graphics):
     if (not placer.easyPlaceEnabled or placer.easyPlaceMode != 'portal'
@@ -463,26 +467,73 @@ def DrawSeedPacketNumbers(seedbank: Lawn.SeedBank, g: Sexy.Graphics):
     if board.HasConveyorBeltSeedBank():
         g.ClearClipRect()
 
+_translate_level_name = clr.GetClrType(Lawn.Board).Assembly.GetType(
+    'Sexy.TodLib.TodStringFile'
+).GetMethod('TodStringTranslate')
+
+
+def _desktop_wave_info_position(board, g, meter_width, text_width):
+    constants = Sexy.Constants
+    coin_bank = Sexy.AtlasResources.IMAGE_COINBANK
+    coin_x = constants.UICoinBankPosition.X
+    if board.mApp.mCrazyDaveState != Lawn.CrazyDaveState.Off:
+        coin_x = 150 - board.mX
+    elif board.mApp.IsSlotMachineLevel():
+        coin_x -= 50
+    coin_right = coin_x + coin_bank.mWidth
+    coin_top = constants.UICoinBankPosition.Y - coin_bank.mHeight - 1
+
+    # DrawLevel 将关卡名靠右对齐到进度条左端前 7 像素。
+    meter_left = 800 - meter_width
+    level_name = board.mLevelStr or ''
+    if len(level_name) >= 3 and level_name.startswith('['):
+        level_name = _translate_level_name.Invoke(None, Array[Object]([level_name]))
+    level_left = meter_left - 7 - Sexy.Resources.FONT_HOUSEOFTERROR16.StringWidth(level_name)
+    available_width = level_left - coin_right - 16
+    if available_width >= text_width * 0.75:
+        return (coin_right + level_left) // 2, coin_top + 4, available_width, False
+
+    # 裁剪矩形使用屏幕坐标，换算成钱栏使用的 Board 局部坐标。
+    left_edge = max(0, g.GetClipRect().mX) - g.mTransX
+    available_width = coin_x - left_edge - 16
+    return (left_edge + coin_x) // 2, coin_top, available_width, True
+
+
 def DrawWaveInfo(board: Lawn.Board, g: Sexy.Graphics):
-    # 在进度条下面画波数信息
-    if board.HasProgressMeter():
-        meterX = Sexy.Constants.UIProgressMeterPosition.X - Sexy.Constants.Board_Offset_AspectRatio_Correction
-        meterY = Sexy.Constants.UIProgressMeterPosition.Y
-        flagImage = Sexy.AtlasResources.IMAGE_FLAGMETER
-        meterWidth = flagImage.GetCelWidth()
-        meterHeight = flagImage.GetCelHeight()
-        textX = meterX + meterWidth // 2
-        textY = meterY + meterHeight
-        g.SetColorizeImages(True)
-        waveColor = Sexy.SexyColor(255, 255, 255)
-        waveFont = Sexy.Resources.FONT_DWARVENTODCRAFT12
-        waveText = f'Wave: {board.mCurrentWave}/{board.mNumWaves}'
-        Sexy.TodLib.TodCommon.TodDrawString(g, waveText, textX, textY, waveFont, waveColor, Sexy.TodLib.DrawStringJustification.Center)
-        cdStr = f'{board.mZombieCountDown}' if board.mZombieCountDown > 0 else '--'
-        hugeStr = f'{board.mHugeWaveCountDown}' if board.mHugeWaveCountDown > 0 else '--'
-        cdText = f'CD: {cdStr} | Huge: {hugeStr}'
-        Sexy.TodLib.TodCommon.TodDrawString(g, cdText, textX, textY + 16, waveFont, waveColor, Sexy.TodLib.DrawStringJustification.Center)
-        g.SetColorizeImages(False)
+    if not board.HasProgressMeter():
+        return
+    constants = Sexy.Constants
+    meter = Sexy.AtlasResources.IMAGE_FLAGMETER
+    font = Sexy.Resources.FONT_DWARVENTODCRAFT12
+    wave_text = f'Wave: {board.mCurrentWave}/{board.mNumWaves}'
+    countdown = str(board.mZombieCountDown) if board.mZombieCountDown > 0 else '--'
+    huge_countdown = str(board.mHugeWaveCountDown) if board.mHugeWaveCountDown > 0 else '--'
+    countdown_text = f'CD: {countdown}'
+    huge_text = f'Huge: {huge_countdown}'
+    lines = (wave_text, f'{countdown_text} | {huge_text}')
+    line_gap = 16
+    scale = 1.0
+    if board.mApp.mPlayerInfo.mClassicSeedChooser:
+        text_width = max(font.StringWidth(line) for line in lines)
+        x, y, available_width, use_left = _desktop_wave_info_position(board, g, meter.GetCelWidth(), text_width)
+        if available_width <= 0:
+            return
+        if use_left:
+            lines = (wave_text, countdown_text, huge_text)
+            line_gap = 14
+            text_width = max(font.StringWidth(line) for line in lines)
+        scale = min(1.0, available_width / text_width)
+    else:
+        x = constants.UIProgressMeterPosition.X - constants.Board_Offset_AspectRatio_Correction + meter.GetCelWidth() // 2
+        y = constants.UIProgressMeterPosition.Y + meter.GetCelHeight()
+
+    g.SetColorizeImages(True)
+    color = Sexy.SexyColor(255, 255, 255)
+    justify = Sexy.TodLib.DrawStringJustification.Center
+    for line in lines:
+        Sexy.TodLib.TodCommon.TodDrawString(g, line, x, y, font, color, justify, scale)
+        y += line_gap
+    g.SetColorizeImages(False)
 
 def DrawSquirrel(board: Lawn.Board, g: Sexy.Graphics):
     if board.mApp.mGameMode == Lawn.GameMode.ChallengeSquirrel:
