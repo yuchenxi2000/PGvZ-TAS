@@ -96,7 +96,7 @@ pause = Enter
 ===== 自定义代码 =====
 
 在「调试」页的「输入 Python 代码」卡片输入代码，点击「发送代码」后，游戏会在 IronPython 环境中执行。结果显示在页面下方的「执行结果」。
-「Python 调试端口」默认填 8080。游戏选用其他端口时，请在此填入实际端口。
+网页自动显示当前游戏的 Python 调试端口。获取失败时会显示原因并禁用「发送代码」。
 
 脚本编写文档：https://github.com/yuchenxi2000/PGvZ-TAS/blob/main/docs/mod/user-guide/scripting.md
 项目源码：https://github.com/yuchenxi2000/PGvZ-TAS
@@ -183,7 +183,7 @@ pause = Enter
    如果提示“仅静态文件，GUI API 加载失败”，重新复制同一发布包的 pgvztool/ 并重启。
 
 5. Python 调试端口: N
-   如果「发送代码」后显示「无法连接游戏的 Python 调试端口」，在「调试」页的「Python 调试端口」填入报告里的数字，再点击「发送代码」。
+   「调试」页会自动显示本次启动的端口号。
 
 6. Python 调试端口: 读取失败（…）
    先确认使用受支持的最新游戏版本并重新复制调试脚本。若仍出现，保留完整异常信息；这通常表示游戏内部类型或字段与调试入口不匹配，需要提交给项目维护者分析。
@@ -310,7 +310,7 @@ Full configuration guide: https://github.com/yuchenxi2000/PGvZ-TAS/blob/main/doc
 ===== Custom Code =====
 
 In the Debug tab’s “Python Code” card, enter code and click “Send Code” to run it in the game’s IronPython environment. The response appears under “Result” at the bottom of the page.
-The “Python debug port” defaults to 8080. If the game uses another port, enter that port in the field.
+The Debug tab shows the current game's Python debug port. If detection fails, the page shows the reason and disables “Send Code”.
 
 Scripting guide (Chinese): https://github.com/yuchenxi2000/PGvZ-TAS/blob/main/docs/mod/user-guide/scripting.md
 Project source: https://github.com/yuchenxi2000/PGvZ-TAS
@@ -397,7 +397,7 @@ How to handle each diagnostic:
    If the report says “仅静态文件，GUI API 加载失败” (static files only, GUI API failed to load), recopy pgvztool/ from the same release and restart the game.
 
 5. Python 调试端口: N (Python debug port)
-   If “Send Code” reports “Could not connect to the game’s Python debug port”, enter the number from the report in the Debug tab’s “Python debug port” field, then click “Send Code” again.
+   The Debug tab automatically displays the port for this game session.
 
 6. Python 调试端口: 读取失败（...） (Python debug port unavailable)
    Confirm that the latest supported game version is installed and copy the debug script again. If the error remains, preserve the complete exception. It usually means the game's internal type or field no longer matches the debug entry and should be reported to the project maintainer.

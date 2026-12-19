@@ -33,7 +33,8 @@ HTTP 模块加载、版本文件读取和端口监听均在后台进行。模组
 观察到它之后才导入 `pgvztool`、加载 `pgvz` 和安装钩子。具体顺序见
 [启动阶段 Board 静态初始化](startup-board-static-initialization.md)。
 
-`/api/status` 返回本次启动的 `instance`、加载是否结束的 `ready`、`error`（导入失败的完整调用栈）、
+`/api/status` 返回本次启动的 `instance`、Python 调试端口 `debugPort` 及其读取错误 `debugPortError`、
+加载是否结束的 `ready`、`error`（导入失败的完整调用栈）、
 `version`、`modVersion` 和 `supportedVersions`。版本声明从 `pgvz/version.py` 独立读取，因此包导入
 失败时仍可提示游戏与模组版本是否匹配。网页在 `ready:false` 时继续询问，加载失败时显示错误。
 调试入口收到首次状态请求后才启动同一加载流程。
@@ -46,7 +47,7 @@ POST 接口要求 JSON 和 `X-PGvZ-Instance`，旧进程的请求到达新进程
 
 | 接口 | 用途 |
 |---|---|
-| `GET /api/status` | 查询启动状态和版本 |
+| `GET /api/status` | 查询启动状态、版本和 Python 调试端口 |
 | `POST /api/request` | 提交动作、设置、会话或快照请求，返回入队确认 |
 | `POST /api/poll` | 按 `_clientId` 领取结果和 `revision` 之后的状态更新，可附带 `acknowledged` 与 `cancelled` 请求 ID |
 
@@ -55,10 +56,25 @@ POST 接口要求 JSON 和 `X-PGvZ-Instance`，旧进程的请求到达新进程
 
 ## Python 调试通道
 
-调试页的自定义 Python 通过游戏的 `IronPyInteractive` 服务执行。`FindAvailablePort()` 从
-`8080` 开始逐个查找可用端口。网页调试端口默认填 `8080`，接受 `8080` 到 `65535` 的整数。
-发送代码时连接输入框指定的本机端口，端口变更后下一次发送会切换连接。
-普通 GUI 请求、启动和状态同步都走 HTTP。
+PGvZ 1.4.5 的 `IronPyInteractive.Serve()` 调用 `FindAvailablePort()` 从 `8080` 开始选择可用端口，
+创建私有静态字段 `mWS` 指向的 WebSocket 服务，再调用 `PyHub.Initialize()` 加载顶层模组。
+此时端口已确定，服务要等模组加载结束后才调用 `mWS.Start()` 开始监听。
+`WebSocketServer.Port` 只返回构造期间由 `init()` 写入的整数 `_port`，启动监听时不会修改它。
+
+`gui_http.py` 的 `create_server()` 在尝试绑定 HTTP 端口前创建一个 `GuiRuntime`。
+构造函数通过反射读取一次 `mWS.Port`，将结果存入 `debug_port`，失败时将原因存入
+`debug_port_error`。正式入口在后台线程完成这一步。即使修改器仍在加载或导入失败，
+`/api/status` 也可以返回 `debugPort`。端口读取失败时该字段为 `null`，原因由 `debugPortError`
+单独返回，不影响 HTTP 服务启动和普通操作。端口读取成功时 `debugPortError` 为 `null`。
+
+调试入口直接从 `server.runtime` 读取诊断信息。若所有 HTTP 端口都绑定失败，最后一个
+`OSError` 携带同一份 `runtime`，报告仍能列出 Python 调试端口。若 `gui_http.py` 未加载，
+调试入口仍尝试提供静态页面，并在报告中注明无法读取端口的原因。
+
+首次查询期间网页提示正在获取端口，获取成功后用一行文字显示当前端口。网页只判断是否取得
+`debugPort`，不再校验类型和范围。状态请求或端口读取失败时显示原因，取得端口前禁用「发送代码」。
+只有点击「发送代码」才连接游戏报告的本机端口，网页不探测其他端口。
+HTTP 连接失效时关闭旧调试连接并丢弃待发代码，重连后重新获取端口。
 
 PGvZ 1.4.3 的顶层模组由 `RunAllModules()` 创建独立作用域，`PyHub.OnMessage()` 在回调线程
 使用共享的交互作用域 `mPyScope`。两条路径共享 `sys.modules`。调试页可在修改器就绪后

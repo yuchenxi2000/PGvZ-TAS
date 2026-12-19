@@ -1,18 +1,15 @@
 // 自定义 Python 仍通过游戏原生调试服务执行，只有用户主动发送时才连接。
 window.PGvZDebug = (() => {
-    const MIN_PORT = 8080;
-    const MAX_PORT = 65535;
     const IMPORT_HELPERS = [
         'from pgvz import *',
         'from pgvztool import *',
         'import Lawn, Sexy, Sexy.TodLib, LawnMod, pgvz.lineup',
     ].join('\n');
 
-    function isValidPort(port) {
-        return Number.isInteger(port) && port >= MIN_PORT && port <= MAX_PORT;
-    }
-
     function create(setResult) {
+        const port = Vue.ref(null);
+        const portError = Vue.ref(null);
+        let instance = null;
         let socket = null;
         let timer = null;
         let awaiting = null;
@@ -27,6 +24,14 @@ window.PGvZDebug = (() => {
             helpersTried = false;
             queued = [];
             if (previous) previous.close();
+        }
+
+        function setTarget(status) {
+            const nextPort = status?.debugPort ?? null;
+            if (instance !== status?.instance || port.value !== nextPort) disconnect();
+            instance = status?.instance;
+            port.value = nextPort;
+            portError.value = status && nextPort === null ? status.debugPortError ?? '' : null;
         }
 
         function fail() {
@@ -54,9 +59,8 @@ window.PGvZDebug = (() => {
             }
         }
 
-        function send(port, code, loadHelpers) {
-            const url = `ws://localhost:${port}/Py`;
-            if (socket && socket.url !== url) disconnect();
+        function send(code, loadHelpers) {
+            if (port.value === null) return;
             queued.push({ code, loadHelpers });
             if (socket) {
                 flush();
@@ -64,7 +68,7 @@ window.PGvZDebug = (() => {
             }
             let current;
             try {
-                current = new WebSocket(url);
+                current = new WebSocket(`ws://localhost:${port.value}/Py`);
             } catch {
                 fail();
                 return;
@@ -99,8 +103,8 @@ window.PGvZDebug = (() => {
             };
         }
 
-        return { send };
+        return { port, portError, setTarget, send };
     }
 
-    return { create, isValidPort, MIN_PORT, MAX_PORT };
+    return { create };
 })();

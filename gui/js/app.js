@@ -135,9 +135,7 @@ const app = createApp({
         const resultText = computed(() => lastResult.key ? t(lastResult.key) : lastResult.text);
         const customCode = ref('');
         const customCodeError = ref('');
-        const { MIN_PORT: debugPortMin, MAX_PORT: debugPortMax } = PGvZDebug;
-        const debugPort = ref(debugPortMin);
-        const debugPortError = computed(() => PGvZDebug.isValidPort(debugPort.value) ? '' : t('messages.invalidDebugPort'));
+        const debug = PGvZDebug.create(setResult);
         const lineupCode = ref('');
         const selectedSetZbType = ref([]);
         const selectedScene = ref('pool');
@@ -172,9 +170,8 @@ const app = createApp({
             sendAction, applyState, connect, releaseSession,
         } = PGvZConnection.create({
             isMobile, t, setResult, getInitialState, applySyncState, lineupCode,
-            onActionResult,
+            onActionResult, onDebugTarget: debug.setTarget,
         });
-        const debug = PGvZDebug.create(setResult);
         watch(() => connected.value, ready => {
             if (ready) return;
             terrain.reset();
@@ -395,13 +392,13 @@ const app = createApp({
         }
 
         function sendCustomCode() {
-            if (debugPortError.value) return;
+            if (debug.port.value === null) return;
             if (!customCode.value.trim()) {
                 customCodeError.value = t('messages.emptyCode');
                 return;
             }
             customCodeError.value = '';
-            debug.send(debugPort.value, customCode.value.trim(), connected.value);
+            debug.send(customCode.value.trim(), connected.value);
         }
 
         function sendLineupCode() {
@@ -521,10 +518,8 @@ const app = createApp({
             resultText,
             customCode,
             customCodeError,
-            debugPort,
-            debugPortMin,
-            debugPortMax,
-            debugPortError,
+            debugPort: debug.port,
+            debugPortError: debug.portError,
             lineupCode,
             selectedSetZbType,
             selectedScene,

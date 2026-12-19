@@ -386,8 +386,12 @@ pre {
     margin-bottom: 12px;
 }
 
-.debug-port {
-    max-width: 14rem;
+.debug-port-info {
+    margin: 0 0 12px;
+    overflow-wrap: anywhere;
+    color: var(--text-muted);
+    font-size: 14px;
+    line-height: 1.5;
 }
 
 .el-select,

@@ -10,10 +10,36 @@ import urllib.parse
 bound_port = None
 
 
+def _get_websocket_port():
+    """游戏加载顶层模组前已创建 mWS，Port 只读取构造时确定的端口。"""
+    import clr
+    import LawnMod
+    from System.Reflection import BindingFlags
+
+    assembly = clr.GetClrType(LawnMod.MonoModUtils).Assembly
+    interactive = assembly.GetType('LawnMod.IronPyInteractive')
+    if interactive is None:
+        raise RuntimeError('LawnMod.IronPyInteractive type was not found')
+    field = interactive.GetField('mWS', BindingFlags.NonPublic | BindingFlags.Static)
+    if field is None:
+        raise RuntimeError('IronPyInteractive.mWS field was not found')
+    websocket_server = field.GetValue(None)
+    if websocket_server is None:
+        raise RuntimeError('IronPyInteractive.mWS has not been created')
+    return int(websocket_server.Port)
+
+
 class GuiRuntime:
     def __init__(self, mods_dir, instance):
         self.mods_dir = mods_dir
         self.instance = instance
+        self.debug_port_error = None
+        try:
+            self.debug_port = _get_websocket_port()
+        except Exception as error:
+            # 端口读取失败时仍启动 HTTP 服务，网页和诊断报告共用失败原因。
+            self.debug_port = None
+            self.debug_port_error = str(error) or type(error).__name__
         self._lock = threading.Lock()
         self._started = False
         self._done = threading.Event()
@@ -67,6 +93,8 @@ class GuiRuntime:
         ready = self._done.is_set()
         return {
             'instance': self.instance,
+            'debugPort': self.debug_port,
+            'debugPortError': self.debug_port_error,
             'ready': ready,
             'error': self._error if ready else None,
             'version': self._version if ready else '',
@@ -183,8 +211,10 @@ def create_server(mods_dir, port, instance, *, load_on_request=False):
         for candidate in ports:
             try:
                 server = _ThreadingServer(candidate, runtime)
-            except OSError:
+            except OSError as error:
                 if candidate == ports[-1]:
+                    # HTTP 绑定失败时，调试入口仍可报告独立的 WebSocket 端口。
+                    error.runtime = runtime
                     raise
             else:
                 bound_port = server.server_port

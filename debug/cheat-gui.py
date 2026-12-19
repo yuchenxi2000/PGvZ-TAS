@@ -33,8 +33,8 @@ sys.path.append(pyLibPath)
 sys.path.append(modsDirPath)
 
 
-# 先启动 HTTP 服务，再访问任何游戏类型。Android 上游戏类型或弹窗不可用时，
-# 诊断页面仍应当可访问。
+# 先启动 HTTP 服务，再检查安装文件和注册诊断弹窗。
+_gui_runtime = None
 try:
     import http.server
     import os
@@ -101,9 +101,11 @@ try:
         _server = _http_module.create_server(
             modsDirPath, _GUI_PORT, System.Guid.NewGuid().ToString('N'), load_on_request=True,
         )
+        _gui_runtime = _server.runtime
         _http_status = 'HTTP {}: OK'.format(_server.server_port)
     threading.Thread(target=_server.serve_forever, daemon=True).start()
 except Exception as error:
+    _gui_runtime = getattr(error, 'runtime', _gui_runtime)
     _http_status = 'HTTP {}–{}: 失败（{}）'.format(_GUI_PORT, _GUI_PORT + 9, error)
 
 
@@ -200,32 +202,12 @@ _file_status = (
 )
 
 
-def _get_websocket_port():
-    """读取 IronPyInteractive 已选定、将在模组加载完成后监听的端口。"""
-    import System.Reflection
-
-    binding_flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static  # type: ignore
-    ironpy_type = None
-    for assembly in System.AppDomain.CurrentDomain.GetAssemblies():
-        ironpy_type = assembly.GetType('LawnMod.IronPyInteractive')
-        if ironpy_type is not None:
-            break
-    if ironpy_type is None:
-        raise RuntimeError('LawnMod.IronPyInteractive type was not found')
-    server_field = ironpy_type.GetField('mWS', binding_flags)
-    if server_field is None:
-        raise RuntimeError('IronPyInteractive.mWS field was not found')
-    websocket_server = server_field.GetValue(None)
-    if websocket_server is None:
-        raise RuntimeError('IronPyInteractive.mWS has not been created')
-    return int(websocket_server.Port)
-
-
-try:
-    _websocket_port = _get_websocket_port()
-    _websocket_status = 'Python 调试端口: {}'.format(_websocket_port)
-except Exception as error:
-    _websocket_status = 'Python 调试端口: 读取失败（{}）'.format(error)
+if _gui_runtime is None:
+    _websocket_status = 'Python 调试端口: 读取失败（pgvztool/gui_http.py 未加载）'
+elif _gui_runtime.debug_port is None:
+    _websocket_status = 'Python 调试端口: 读取失败（{}）'.format(_gui_runtime.debug_port_error)
+else:
+    _websocket_status = 'Python 调试端口: {}'.format(_gui_runtime.debug_port)
 
 
 _message = (

@@ -4,7 +4,7 @@ window.PGvZConnection = (() => {
     const IDLE_POLL_MS = 1000;
     const RECONNECT_MS = 3000;
 
-    function create({ isMobile, t, setResult, getInitialState, applySyncState, lineupCode, onActionResult }) {
+    function create({ isMobile, t, setResult, getInitialState, applySyncState, lineupCode, onActionResult, onDebugTarget }) {
         const { computed, ref } = Vue;
         const clientId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
         const connected = ref(false);
@@ -67,7 +67,7 @@ window.PGvZConnection = (() => {
             pendingCount.value = 0;
         }
 
-        function handleFailure(error, expectedGeneration) {
+        function handleFailure(error, expectedGeneration, statusFailed = false) {
             if (leaving || expectedGeneration !== generation) return;
             generation++;
             clearTimer();
@@ -79,6 +79,7 @@ window.PGvZConnection = (() => {
             acknowledged.clear();
             connected.value = false;
             instance = null;
+            onDebugTarget(statusFailed ? { debugPortError: error.message } : null);
             pollInFlight = false;
             submissions = Promise.resolve();
             updateRevision = 0;
@@ -103,6 +104,7 @@ window.PGvZConnection = (() => {
             try {
                 const status = await api('status');
                 if (leaving || expectedGeneration !== generation) return;
+                onDebugTarget(status);
                 gameVersion.value = status.version || '';
                 modVersion.value = status.modVersion || '';
                 supportedGameVersions.value = status.supportedVersions || [];
@@ -117,7 +119,7 @@ window.PGvZConnection = (() => {
                     submit('connect', { state }, true);
                 }
             } catch (error) {
-                handleFailure(error, expectedGeneration);
+                handleFailure(error, expectedGeneration, true);
             }
         }
 

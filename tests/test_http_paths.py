@@ -11,7 +11,7 @@ import threading
 import types
 import unittest
 import urllib.parse
-from unittest.mock import Mock, mock_open, patch
+from unittest.mock import Mock, patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -38,36 +38,114 @@ class GuiHttpPathTests(unittest.TestCase):
         (self.mods / 'gui-other').mkdir()
         (self.mods / 'gui-other' / 'secret.txt').write_text('PRIVATE OUTSIDE FILE', encoding='utf-8')
 
-    def test_formal_entry_defers_loading_and_serving_http_to_its_worker(self):
-        filename = ROOT / 'cheat-gui.py'
-        code = compile(filename.read_bytes(), str(filename), 'exec')
+    def _startup_modules(self):
         io = types.ModuleType('System.IO')
         io.Path = types.SimpleNamespace(Combine=os.path.join)
         io.Directory = types.SimpleNamespace(Exists=lambda _: True)
+        io.File = Mock()
+        io.File.Exists.return_value = False
         system = types.ModuleType('System')
         system.IO = io
         system.Environment = types.SimpleNamespace(CurrentDirectory=str(self.mods))
         system.Guid = types.SimpleNamespace(NewGuid=lambda: types.SimpleNamespace(ToString=lambda _: 'instance'))
+        reflection = types.ModuleType('System.Reflection')
+        reflection.BindingFlags = types.SimpleNamespace(NonPublic=32, Static=8)
+        assembly = Mock()
+        interactive = assembly.GetType.return_value
+        field = interactive.GetField.return_value
+        field.GetValue.return_value.Port = 8093
+        clr = types.SimpleNamespace(GetClrType=lambda _: types.SimpleNamespace(Assembly=assembly))
         server = Mock()
-        probe = types.SimpleNamespace(create_server=Mock(return_value=server))
-        source = mock_open(read_data=b'from gui_startup_probe import create_server\n')
-        modules = {'System': system, 'System.IO': io, 'gui_startup_probe': probe}
+
+        def bind(port, runtime):
+            server.server_port = port
+            server.runtime = runtime
+            return server
+
+        probe = types.SimpleNamespace(bind=Mock(side_effect=bind))
+        modules = {'System': system, 'System.IO': io, 'System.Reflection': reflection,
+                   'clr': clr, 'LawnMod': types.SimpleNamespace(MonoModUtils=object()), 'gui_startup_probe': probe}
+        # 保留 create_server 和 GuiRuntime 构造流程，仅替换实际监听的服务器。
+        source = self.mods / 'mods' / 'pgvztool' / 'gui_http.py'
+        source.parent.mkdir(parents=True)
+        source.write_bytes((ROOT / 'pgvztool/gui_http.py').read_bytes()
+                           + b'\nfrom gui_startup_probe import bind as _ThreadingServer\n')
+        return modules, assembly, server
+
+    def test_formal_entry_defers_debug_port_lookup_and_http_to_one_worker(self):
+        filename = ROOT / 'cheat-gui.py'
+        code = compile(filename.read_bytes(), str(filename), 'exec')
+        modules, assembly, server = self._startup_modules()
+        interactive = assembly.GetType.return_value
+        field = interactive.GetField.return_value
+        probe = modules['gui_startup_probe']
 
         with patch.dict(sys.modules, modules), patch.object(sys, 'path', list(sys.path)):
-            with patch.object(threading, 'Thread') as thread, patch('builtins.open', source):
+            with patch.object(threading, 'Thread') as thread, patch('builtins.open', wraps=open) as source:
                 exec(code, {})
+                assembly.GetType.assert_not_called()
+                field.GetValue.assert_not_called()
                 source.assert_not_called()
-                probe.create_server.assert_not_called()
+                probe.bind.assert_not_called()
+                thread.assert_called_once()
                 thread.return_value.start.assert_called_once()
                 self.assertTrue(thread.call_args.kwargs['daemon'])
 
                 thread.call_args.kwargs['target']()
+                assembly.GetType.assert_called_once_with('LawnMod.IronPyInteractive')
+                interactive.GetField.assert_called_once_with('mWS', 40)
+                field.GetValue.assert_called_once_with(None)
                 mods_dir = str(self.mods / 'mods')
-                source.assert_called_once_with(os.path.join(mods_dir, 'pgvztool', 'gui_http.py'), 'rb')
-                probe.create_server.assert_called_once_with(mods_dir, 58080, 'instance')
-                self.assertIs(sys.modules['_pgvz_gui_http'].create_server, probe.create_server)
+                source.assert_any_call(os.path.join(mods_dir, 'pgvztool', 'gui_http.py'), 'rb')
+                probe.bind.assert_called_once_with(58080, server.runtime)
+                self.assertEqual(server.runtime.instance, 'instance')
+                self.assertEqual(server.runtime.debug_port, 8093)
+                self.assertIsNone(server.runtime.debug_port_error)
+                self.assertEqual(server.runtime.status()['debugPort'], 8093)
+                self.assertIsNone(server.runtime.status()['debugPortError'])
+                field.GetValue.assert_called_once_with(None)
                 server.serve_forever.assert_called_once_with()
                 server.server_close.assert_called_once_with()
+
+                field.GetValue.return_value = None
+                exec(code, {})
+                thread.call_args.kwargs['target']()
+                self.assertIsNone(server.runtime.debug_port)
+                status = server.runtime.status()
+                self.assertEqual(status['debugPortError'], 'IronPyInteractive.mWS has not been created')
+                self.assertIsNone(status['error'])
+                self.assertEqual(server.serve_forever.call_count, 2)
+
+    def test_debug_entry_reports_runtime_port_even_when_http_binding_fails(self):
+        filename = ROOT / 'debug/cheat-gui.py'
+        code = compile(filename.read_bytes(), str(filename), 'exec')
+        modules, assembly, server = self._startup_modules()
+        with patch.dict(sys.modules, modules), patch.object(sys, 'path', list(sys.path)):
+            with patch.object(threading, 'Thread'), patch('builtins.open', wraps=open) as source:
+                scope = {}
+                exec(code, scope)
+                self.assertIs(scope['_gui_runtime'], server.runtime)
+                assembly.GetType.assert_called_once_with('LawnMod.IronPyInteractive')
+                self.assertIn('Python 调试端口: 8093', scope['_report_message'])
+
+                with patch.object(modules['gui_startup_probe'], 'bind', side_effect=OSError('occupied')) as bind:
+                    exec(code, scope)
+                    self.assertEqual(bind.call_count, 10)
+                    self.assertEqual(assembly.GetType.call_count, 2)
+                    self.assertIn('occupied', scope['_report_message'])
+                    self.assertIn('Python 调试端口: 8093', scope['_report_message'])
+
+                assembly.GetType.return_value.GetField.return_value.GetValue.return_value = None
+                exec(code, scope)
+                self.assertIsNone(server.runtime.debug_port)
+                self.assertIn('IronPyInteractive.mWS has not been created', scope['_report_message'])
+
+                source.side_effect = FileNotFoundError('missing gui_http.py')
+                with patch.object(http.server.HTTPServer, '__init__', return_value=None), \
+                        patch.object(http.server.HTTPServer, 'server_port', 58080, create=True):
+                    exec(code, scope)
+                self.assertIn('仅静态文件', scope['_report_message'])
+                self.assertIn('pgvztool/gui_http.py 未加载', scope['_report_message'])
 
     def test_port_selection_publishes_first_success_and_stops_after_ten_attempts(self):
         for unavailable in (0, 1, 9, 10):
@@ -189,7 +267,10 @@ class GuiHttpPathTests(unittest.TestCase):
         metadata.parent.mkdir()
         metadata.write_text("MOD_VERSION = '1.18.1'\nSUPPORTED_GAME_VERSIONS = ('1.4.3',)\n", encoding='utf-8')
         namespace = runpy.run_path(str(ROOT / 'pgvztool/gui_http.py'))
-        runtime = namespace['GuiRuntime'](str(self.mods), 'current-game')
+        with patch.dict(namespace['GuiRuntime'].__init__.__globals__, _get_websocket_port=lambda: 8093):
+            runtime = namespace['GuiRuntime'](str(self.mods), 'current-game')
+        with patch.object(runtime, 'start'):
+            self.assertEqual(runtime.status()['debugPort'], 8093)
         sexy = types.ModuleType('Sexy')
         sexy.GlobalStaticVars = types.SimpleNamespace(
             gSexyAppBase=types.SimpleNamespace(mLoadingThreadStarted=True),
@@ -202,6 +283,7 @@ class GuiHttpPathTests(unittest.TestCase):
             self.assertTrue(runtime._done.wait(2))
             status = runtime.status()
         self.assertTrue(status['ready'])
+        self.assertEqual(status['debugPort'], 8093)
         self.assertIsNone(runtime.dispatcher)
         self.assertIn('Traceback', status['error'])
         self.assertIn('gui_dispatcher', status['error'])

@@ -2,6 +2,10 @@
 
 ## [unreleased]
 
+### 改进
+
+- 网页「调试」页直接使用 `GuiRuntime` 启动时读取的 Python WebSocket 端口，移除手动输入框和前端端口校验。获取成功时显示端口号，失败时显示原因并禁用「发送代码」。诊断报告使用同一份端口信息。
+
 ### 文档
 
 - 新增 [PGvZTool 技术报告](docs/technical-report.md)，概述 v1.19.2 的系统架构、关键设计与兼容性限制，并在中英文 README 中添加链接。

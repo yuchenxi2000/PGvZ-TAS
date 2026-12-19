@@ -9,6 +9,7 @@ const root = path.resolve(__dirname, '..');
 const storageKey = 'pgvz-gui-checkbox-state';
 const html = fs.readFileSync(path.join(root, 'gui/index.html'), 'utf8');
 const readyStatus = {
+    debugPort: 8093,
     ready: true, instance: 'instance-1', version: '1.3.4', modVersion: '1.16.0', supportedVersions: ['1.3.3', '1.3.4'],
 };
 
@@ -915,6 +916,7 @@ test('debug WebSocket opens on demand and its errors do not affect HTTP results'
     gui.model.customCode.value = '1 / 0';
     gui.model.sendCustomCode();
     const socket = gui.sockets[0];
+    assert.equal(socket.url, 'ws://localhost:8093/Py');
     socket.open();
     assert.match(socket.sent.at(-1), /from pgvztool import/);
     socket.message({ eventtype: 'execution', statuscode: 0, result: null });
@@ -922,6 +924,7 @@ test('debug WebSocket opens on demand and its errors do not affect HTTP results'
     socket.message({ eventtype: 'execution', statuscode: -1, errortype: 'ZeroDivisionError', result: 'division by zero' });
     assert.match(gui.model.lastResult.text, /division by zero/);
     socket.close();
+    assert.equal(gui.model.debugPort.value, 8093);
     assert.equal(gui.model.connected.value, true);
     assert.equal(gui.model.pendingCount.value, 1);
     gui.http.message({ results: [completed(action, 'lineup')] });
@@ -932,7 +935,11 @@ test('custom Python remains available before HTTP initialization finishes', () =
     const gui = loadGui();
     gui.model.customCode.value = '1 + 2';
     gui.model.sendCustomCode();
+    assert.equal(gui.sockets.length, 0);
+    gui.respondStatus({ ...readyStatus, ready: false });
+    gui.model.sendCustomCode();
     const socket = gui.sockets[0];
+    assert.equal(socket.url, 'ws://localhost:8093/Py');
     socket.open();
     assert.deepEqual(socket.sent, ['1 + 2']);
     socket.message({ eventtype: 'execution', statuscode: 0, result: '3' });
@@ -940,41 +947,96 @@ test('custom Python remains available before HTTP initialization finishes', () =
     assert.equal(gui.http.sent.length, 0);
 });
 
-test('the Debug tab validates the entered port and switches connections on the next send', () => {
+test('the Debug tab displays the port or the failure reason and never accepts manual input', () => {
     const gui = loadGui();
     const { model, sockets } = gui;
-    gui.context.location.search = '?ws=ws://localhost:9000/Py';
-    assert.match(html, /<el-input-number v-model="debugPort" :min="debugPortMin" :max="debugPortMax"/);
-    assert.equal(model.debugPort.value, 8080);
-    assert.equal(model.debugPortMin, 8080);
-    assert.equal(model.debugPortMax, 65535);
-    assert.equal(model.t('fields.debugPort'), 'Python debug port');
+    assert.match(html, /v-if="debugPort !== null".*currentDebugPort.*{{ debugPort }}/);
+    assert.match(html, /{{ debugPortError }}/);
+    assert.doesNotMatch(html, /v-model="debugPort"/);
+    assert.match(html, /:disabled="debugPort === null" @click="sendCustomCode"/);
+    assert.equal(model.debugPort.value, null);
+    assert.equal(model.debugPortError.value, null);
+    model.customCode.value = '42';
+    gui.lastRequest('status', true).fail();
+    gui.settle();
+    assert.equal(model.debugPortError.value, 'Failed to fetch');
+    model.sendCustomCode();
+    gui.runTimer(3000);
+    const reason = 'IronPyInteractive.mWS has not been created';
+    gui.respondStatus({ ...readyStatus, debugPort: null, debugPortError: reason, ready: false });
+    assert.equal(model.debugPort.value, null);
+    assert.equal(model.debugPortError.value, reason);
+    assert.equal(model.t('messages.debugPortUnavailable'), 'Could not detect the Python debug port.');
     model.setLanguage('zh');
-    assert.equal(model.t('fields.debugPort'), 'Python 调试端口');
-    model.customCode.value = '1 + 2';
-    for (const port of [null, 8079, 8080.5, 65536]) {
-        model.debugPort.value = port;
-        assert.match(model.debugPortError.value, /8080–65535/);
-        model.sendCustomCode();
-    }
+    assert.equal(model.t('messages.debugPortUnavailable'), '无法获取 Python 调试端口。');
+    model.sendCustomCode();
     assert.equal(sockets.length, 0);
+    gui.runTimer(100);
+    gui.respondStatus();
+    assert.equal(model.debugPortError.value, null);
+    assert.equal(model.debugPort.value, 8093);
+    assert.equal(model.t('messages.currentDebugPort'), '当前 Python 调试端口');
+    assert.equal(sockets.length, 0);
+    model.sendCustomCode();
+    assert.equal(sockets[0].url, 'ws://localhost:8093/Py');
+});
 
-    model.debugPort.value = 8080;
-    model.sendCustomCode();
-    assert.equal(sockets[0].url, 'ws://localhost:8080/Py');
-    sockets[0].open();
-    assert.deepEqual(sockets[0].sent, ['1 + 2']);
+test('the Debug tab uses the reported port without imposing a local port range', () => {
+    const gui = loadGui();
+    gui.respondStatus({ ...readyStatus, debugPort: 7070 });
+    assert.equal(gui.model.debugPort.value, 7070);
+    assert.equal(gui.model.debugPortError.value, null);
+    gui.model.customCode.value = '42';
+    gui.model.sendCustomCode();
+    assert.equal(gui.sockets[0].url, 'ws://localhost:7070/Py');
+});
 
-    model.debugPort.value = 65535;
-    model.customCode.value = '2 + 3';
-    model.sendCustomCode();
-    assert.equal(sockets[0].readyState, 3);
-    assert.equal(sockets[1].url, 'ws://localhost:65535/Py');
-    sockets[1].open();
-    assert.deepEqual(sockets[1].sent, ['2 + 3']);
-    sockets[1].message({ eventtype: 'execution', statuscode: 0, result: '5' });
-    sockets[0].message({ eventtype: 'execution', statuscode: 0, result: '3' });
-    assert.equal(model.lastResult.text, '5');
-    model.sendCustomCode();
-    assert.equal(sockets.length, 2);
+test('a missing debug port disables Python without blocking normal HTTP actions', () => {
+    for (const debugPort of [null, undefined]) {
+        const gui = loadGui();
+        gui.respondStatus({ ...readyStatus, debugPort });
+        const request = gui.http.sent.at(-1);
+        gui.http.message({ results: [completed(request, sync(1, {}))] });
+        assert.equal(gui.model.connected.value, true);
+        assert.equal(gui.model.debugPort.value, null);
+        assert.notEqual(gui.model.debugPortError.value, null);
+        gui.model.customCode.value = '42';
+        gui.model.sendCustomCode();
+        assert.equal(gui.sockets.length, 0);
+        gui.model.sendAction('winLevel');
+        assert.equal(gui.http.sent.at(-1).name, 'winLevel');
+    }
+});
+
+test('a new game replaces the previous debug target without replaying code', () => {
+    const gui = loadGui();
+    gui.respondStatus();
+    gui.model.customCode.value = '42';
+    gui.model.sendCustomCode();
+    assert.equal(gui.sockets[0].url, 'ws://localhost:8093/Py');
+    gui.sockets[0].open();
+    gui.beginPoll().respond({}, 409);
+    gui.settle();
+    assert.equal(gui.model.debugPort.value, null);
+    assert.equal(gui.sockets[0].readyState, 3);
+    gui.model.sendCustomCode();
+    assert.equal(gui.sockets.length, 1);
+    gui.runTimer(3000);
+    gui.respondStatus({ ...readyStatus, instance: 'instance-2', debugPort: 8081 });
+    assert.equal(gui.model.debugPort.value, 8081);
+    assert.equal(gui.sockets.length, 1);
+    gui.model.sendCustomCode();
+    assert.equal(gui.sockets[1].url, 'ws://localhost:8081/Py');
+    gui.sockets[1].open();
+    assert.deepEqual(gui.sockets[1].sent, ['42']);
+});
+
+test('a failed mod import still reports the native debug port', () => {
+    const gui = loadGui();
+    gui.respondStatus({ ...readyStatus, error: 'import failed' });
+    gui.model.customCode.value = '42';
+    gui.model.sendCustomCode();
+    assert.equal(gui.sockets[0].url, 'ws://localhost:8093/Py');
+    gui.sockets[0].open();
+    assert.deepEqual(gui.sockets[0].sent, ['42']);
 });
