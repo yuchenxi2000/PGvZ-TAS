@@ -1,5 +1,14 @@
 # 更新日志
 
+## [unreleased]
+
+### 文档
+
+- 记录[其他隐藏界面与弹窗](docs/game-mechanics/other/hidden-interfaces.md)，列出独立 Limbo 挑战页的 6 项定义、旧版跳关弹窗、试玩演示和注册提示，并说明购买页与其他游戏推荐列表的实现现状。
+- 补充[成就系统与僵尸击杀统计](docs/game-mechanics/other/achievements.md)，列出 18 项成就的触发条件，说明 `giveAchievements` 对击杀计数的影响及成就无法解锁和正确显示的原因，并提供从调试页查看成就页的代码。
+- 记录 [GameSelector 隐藏的旧版选关界面](docs/game-mechanics/other/game-selector-legacy-pages.md)，提供从调试页查看小游戏、解谜、生存和额外关卡四个旧版界面的代码，另附用 `QuickPlayWidget` 预览冒险模式 50 关的示例，并注明缩略图背景会超出卡片边框。
+- 补充[排行榜与僵尸堆](docs/game-mechanics/other/leaderboard.md)，提供从修改器调试页打开僵尸堆的代码，记录三个榜单按钮图标相对背景错位的实机现象，并说明堆高计算、成绩记录与在线接口现状。
+
 ## [1.19.3] - 2026-12-19
 
 ### 改进
@@ -638,6 +647,7 @@
 - 修复安卓部分区域无法自动收集、移除天尸诅咒不完整，以及过长命令结果挤出网页界面的问题。
 - 进入月夜无尽前检查屋顶无尽存档，避免未经提示直接覆盖。
 
+[unreleased]: https://github.com/yuchenxi2000/PGvZ-TAS/compare/v1.19.3...main
 [1.19.3]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.19.3
 [1.19.2]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.19.2
 [1.19.1]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.19.1
