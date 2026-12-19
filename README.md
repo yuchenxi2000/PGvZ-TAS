@@ -46,6 +46,10 @@ mods 目录位置：
 本地 DIY 关卡、在线关卡缓存、JSON 组件格式及运行机制见
 [自定义关卡与在线关卡](docs/game-mechanics/levels/creative-levels.md)。
 
+## 技术报告
+
+[PGvZTool 技术报告](docs/technical-report.md)介绍 v1.19.2 的系统架构，以及脚本计时、网页通信和跨平台适配的设计思路。
+
 ## 开源协议
 
 MIT License

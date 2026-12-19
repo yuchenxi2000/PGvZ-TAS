@@ -43,6 +43,10 @@ The `pgvz` module provides a complete scripting framework including card selecti
 
 See the [scripting guide](docs/mod/user-guide/scripting.md) and the [local and online level format](docs/game-mechanics/levels/creative-levels.md) (Chinese).
 
+## Technical Report
+
+The [PGvZTool technical report (Chinese)](docs/technical-report.md) describes the architecture of v1.19.2 and the design decisions behind script timing, web communication, and cross-platform support.
+
 ## License
 
 MIT License

@@ -1,5 +1,7 @@
 # 文档目录
 
+[PGvZTool 技术报告](technical-report.md)概述 v1.19.2 的系统架构、关键设计与兼容性限制。
+
 | 文件夹 | 内容 |
 |---|---|
 | [mod/user-guide/](mod/user-guide/) | 修改器安装、使用、快捷键配置和脚本编写。 |

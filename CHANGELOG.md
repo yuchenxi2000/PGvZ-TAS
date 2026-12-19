@@ -1,5 +1,11 @@
 # 更新日志
 
+## [unreleased]
+
+### 文档
+
+- 新增 [PGvZTool 技术报告](docs/technical-report.md)，概述 v1.19.2 的系统架构、关键设计与兼容性限制，并在中英文 README 中添加链接。
+
 ## [1.19.2] - 2026-12-13
 
 ### 改进
@@ -627,6 +633,7 @@
 - 修复安卓部分区域无法自动收集、移除天尸诅咒不完整，以及过长命令结果挤出网页界面的问题。
 - 进入月夜无尽前检查屋顶无尽存档，避免未经提示直接覆盖。
 
+[unreleased]: https://github.com/yuchenxi2000/PGvZ-TAS/compare/v1.19.2...main
 [1.19.2]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.19.2
 [1.19.1]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.19.1
 [1.19.0]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.19.0
