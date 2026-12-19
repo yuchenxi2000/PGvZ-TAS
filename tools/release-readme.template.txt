@@ -47,7 +47,7 @@ PGvZTool v{{MOD_VERSION}} for PGvZ v{{GAME_VERSION}}
 2. 点击「基础」「场地」「关卡与显示」「出怪与布阵」「地形」或「调试」切换功能页。页眉的语言选项可在中文和英文之间切换。
 3. 在「地形」页点击「读取当前地形」，再选择画笔，点击格子或拖动矩形编辑草稿。点击「实施修改」时，背景、6×9 格子与六行类型会写入当时的关卡。
 4. 同一设备可在多个标签页或浏览器打开网页。后打开的页面会读取游戏当前状态，已连接的页面共享设置更新。
-5. 安装或使用遇到问题时，可参看下方的常见问题排查和调试入口说明。
+5. 安装或使用遇到问题时，可参看下方的常见问题排查和启动错误日志说明。
 
 ===== 场地放置 =====
 
@@ -115,7 +115,7 @@ pause = Enter
    确认 mods 文件夹顶层存在且只存在一个作为入口使用的 cheat-gui.py；备份文件不要保留 .py 扩展名。
    Android 应使用同一台手机内的浏览器访问；PC 用户也应使用本机浏览器访问。
    Android 上可尝试重新解压并复制，必要时更换文件管理器。
-   仍然打不开时，按下方“使用调试入口”操作，重点查看 HTTP 状态。
+   仍然打不开时，请查看 mods/pgvztool-error.log 中本次启动的 HTTP 服务异常。
 
 3. 网页一直初始化、重连或显示「连接错误」
    显示「初始化中，请切回游戏」时，可切回游戏等待首次状态同步。Windows 上关闭「后台运行」也能完成初始化，普通游戏操作会等到常规更新恢复后执行。
@@ -126,7 +126,7 @@ pause = Enter
 
 4. 网页空白或内容缺失
    检查 gui 文件夹是否完整。完全退出游戏，删除 mods 中的旧 gui 目录，再从同一发布包完整复制。启动游戏后刷新所有旧的修改器标签页。
-   仍有内容缺失时，按下方“使用调试入口”操作，重点查看 gui 文件检查结果。
+   如果 /api/status 正常返回但网页仍然空白，请检查浏览器控制台中的脚本和资源加载错误。
 
 5. 按钮没有效果
    先确认页眉显示「可操作」。看到「已发送，切回游戏后生效」时，请切回游戏处理指令。看到「执行成功」时，游戏已返回结果。
@@ -134,7 +134,7 @@ pause = Enter
    如果网页提示部分指令的执行结果未确认，先回游戏检查是否生效，再决定是否重发。
    安装或替换入口和 Python 包后必须完全重启游戏，只刷新网页不会重新加载 Python 文件。
    确认 pgvz 和 pgvztool 来自同一发布包。完全退出游戏，删除这两个旧目录后重新复制；如果网页执行结果显示包导入异常，也应先重新复制它们。
-   仍然无效时，按下方“使用调试入口”操作，重点查看 pgvz 和 pgvztool 文件检查结果。若文件检查为 OK，请保留网页“执行结果”中的完整异常信息。
+   仍然无效时，请保留网页“执行结果”中的完整异常信息。
    如果只有某项功能无法使用，请核对游戏版本是否与发布包匹配。问题仍存在时，可附上两项版本和完整错误，到 GitHub 提交 issue（https://github.com/yuchenxi2000/PGvZ-TAS/issues）。
 
 6. 安卓上启动黑屏或闪退
@@ -142,7 +142,6 @@ pause = Enter
 
 7. 文件复制后仍然异常
    请重新解压并复制。某些安卓文件管理器在解压或覆盖复制时可能漏文件。
-   仍然异常时，按下方“使用调试入口”操作，查看 pgvz、pgvztool 和 gui 文件检查结果。
 
 8. 自定义快捷键无效
    修改 keybinds.txt 后请重启游戏。
@@ -154,48 +153,11 @@ pause = Enter
    网页「关卡与显示」的「全局速度」对应内置菜单的倍速。「关卡速度」只影响当前关卡的游戏逻辑。
    如果其他选项显示不一致，请检查是否还有其他模组或调试工具在修改同一设置。
 
-===== 使用调试入口 =====
+===== 启动错误日志 =====
 
-调试入口用于诊断 HTTP 服务和安装文件，并报告原生 Python 调试端口。
-
-使用方法：
-1. 完全退出游戏，备份 mods 目录中的正式 cheat-gui.py：移出目录或者改后缀名。
-2. 将发布包 debug 目录中的 cheat-gui.py 复制到 mods 目录并覆盖正式入口。正式和调试 cheat-gui.py 入口只能保留一个；备份文件应放到其他目录，或改成不以 .py 结尾。
-3. 启动游戏。游戏资源加载完成并进入主界面时会显示诊断弹窗。
-4. 弹窗显示 HTTP 状态、Python 调试端口以及 pgvz、pgvztool、gui 文件检查结果。弹窗打开时也可以访问网页测试。
-5. 同样的诊断信息也会写入 mods/pgvztool-debug-report.txt。正常情况下，弹窗和报告应当同时存在。
-6. 记录诊断信息后退出游戏，按照诊断信息排查错误。
-7. 错误排查完毕，修改器可正常使用后，恢复正式 cheat-gui.py。确认正式入口已经恢复后，可以删除 pgvztool-debug-report.txt。
-
-根据诊断信息处理：
-
-1. 没有弹窗，也没有 pgvztool-debug-report.txt
-   先确认调试脚本已复制到正确的 mods 目录，文件名为 cheat-gui.py。PC 上还要确认没有在 user_config.json 中关闭 ironpython_enabled。
-
-2. 弹窗和 pgvztool-debug-report.txt 只出现其中一个
-   调试入口发生内部错误。保留现有的弹窗内容或报告文件，并连同游戏版本、系统和设备信息提交给项目开发者。
-
-3. HTTP <端口>: OK，但网页仍打不开
-   在运行游戏的设备上使用 http://localhost: 加上报告中的实际端口。随后检查防火墙、代理、VPN、浏览器安全设置和本机网络环境。
-
-4. HTTP 58080–58089: 失败（…）
-   根据括号内异常排查。端口占用时关闭其他游戏实例、本地服务和重复的 .py 入口后重启；权限或网络异常时检查安全软件和系统网络限制。
-   如果提示“仅静态文件，GUI API 加载失败”，重新复制同一发布包的 pgvztool/ 并重启。
-
-5. Python 调试端口: N
-   「调试」页会自动显示本次启动的端口号。
-
-6. Python 调试端口: 读取失败（…）
-   先确认使用受支持的最新游戏版本并重新复制调试脚本。若仍出现，保留完整异常信息；这通常表示游戏内部类型或字段与调试入口不匹配，需要提交给项目维护者分析。
-
-7. 文件检查：OK
-   三个组件的关键文件均存在。若页面或按钮仍异常，恢复正式入口后重试，并保留网页“执行结果”中的完整异常。OK 不代表每个文件的内容一定未损坏。
-
-8. pgvz 或 pgvztool 目录/文件缺失
-   完全退出游戏，删除 mods 中对应旧目录，再从同一发布包完整复制；不要覆盖旧目录。两个包必须来自同一发布包。
-
-9. gui 目录/文件缺失或 index.html 读取失败
-   完全退出游戏，删除旧 gui 目录后从同一发布包完整复制。Android 上必要时重新解压或更换文件管理器。
+启动出错时，修改器会把时间、出错阶段和异常详情追加到 mods/pgvztool-error.log。正常启动不会创建、清空或更新日志。
+排查时请按时间找到本次启动的记录。如果 HTTP 端口全部被占用，请检查其他游戏实例、本地服务和重复的入口脚本。
+如果没有本次启动的记录，请确认游戏已启用 IronPython、cheat-gui.py 位于 mods 顶层且目录可写。入口没有运行时无法生成日志。
 
 ===== 源码和许可证 =====
 
@@ -261,7 +223,7 @@ Option 2: manual install
 2. Use the Basics, Board, Stage & Display, Spawns & Lineup, Terrain, or Debug tab to switch features. The language selector in the header switches between Chinese and English.
 3. In Terrain, click “Read Current Terrain,” choose a brush, then click cells or drag a rectangle to edit the draft. “Apply Changes” writes the background, 6×9 cell grid, and six row types to the level active when the command runs.
 4. You can open the web console in multiple tabs or browsers on the same device. Each new page loads the current game state, and connected pages share setting updates.
-5. For help with installation or usage, see Troubleshooting and Using the Debug Entry below.
+5. For help with installation or usage, see Troubleshooting and Startup Error Log below.
 
 ===== Board Placement =====
 
@@ -329,7 +291,7 @@ Project source: https://github.com/yuchenxi2000/PGvZ-TAS
    Make sure there is exactly one active cheat-gui.py entry in the top level of the mods folder. A backup must not retain the .py extension.
    On Android, use a browser on the same phone. On PC, use a browser on the same computer.
    On Android, extract and copy the package again, using another file manager if necessary.
-   If the page still cannot open, follow “Using the Debug Entry” below and inspect the HTTP status.
+   If the page still won't open, check mods/pgvztool-error.log for HTTP errors from this launch.
 
 3. The page keeps initializing or reconnecting, or reports “Connection error”
    If the header shows “Initializing. Please switch back to the game.”, you can switch back to let the first sync finish. On Windows, initial sync also works with “Run In Background” off. Regular actions wait until normal game updates resume.
@@ -340,7 +302,7 @@ Project source: https://github.com/yuchenxi2000/PGvZ-TAS
 
 4. The page is blank or missing content
    Check that the gui folder is complete. Fully exit the game, delete the old gui directory from mods, and copy it again from the same release package. After restarting the game, refresh all previously opened mod tabs.
-   If content is still missing, follow “Using the Debug Entry” below and inspect the gui file check.
+   If /api/status works but the page stays blank, check the browser console for script or resource loading errors.
 
 5. Buttons do nothing
    Check that the header shows “Ready”. If “Result” says “Sent. Takes effect when you switch back to the game”, return to the game so it can process the command. “Command completed” confirms that the game returned a result.
@@ -348,7 +310,7 @@ Project source: https://github.com/yuchenxi2000/PGvZ-TAS
    If the page says command results are unconfirmed, check the game before sending those commands again.
    Fully restart the game after installing or replacing the entry and Python packages. Refreshing the page does not reload Python files in the game.
    Make sure pgvz and pgvztool came from the same release package. Fully exit the game, delete both old directories, and copy them again. If the page reports a package-import error, recopy these directories first.
-   If buttons still do nothing, follow “Using the Debug Entry” below and inspect the pgvz and pgvztool file checks. If the check says OK, preserve the complete error shown in the page's execution result.
+   If buttons still do nothing, keep the full error shown under “Result”.
    If one feature does not work, check that the game version matches the release package. If the problem persists, report both versions and the full error at https://github.com/yuchenxi2000/PGvZ-TAS/issues.
 
 6. Android black screen or crash on startup
@@ -356,7 +318,6 @@ Project source: https://github.com/yuchenxi2000/PGvZ-TAS
 
 7. Still broken after copying files
    Extract the archive and copy the files again. Some Android file managers may skip files during extraction or when overwriting them.
-   If the problem remains, follow “Using the Debug Entry” below and inspect the pgvz, pgvztool, and gui file checks.
 
 8. Custom keybinds do not work
    Restart the game after editing keybinds.txt.
@@ -368,48 +329,11 @@ Project source: https://github.com/yuchenxi2000/PGvZ-TAS
    In Stage & Display, “Global Speed” corresponds to the built-in menu’s speed. “Level Speed” affects the current level’s game logic.
    If other settings differ, check whether another mod or debugging tool is changing the same setting.
 
-===== Using the Debug Entry =====
+===== Startup Error Log =====
 
-The debug entry diagnoses the HTTP service and installation files and reports the game's Python debug port.
-
-How to use it:
-1. Fully exit the game and back up the regular cheat-gui.py from the mods folder by moving it elsewhere or changing its extension.
-2. Copy cheat-gui.py from the release package's debug folder into mods, replacing the regular entry. Keep only one regular-or-debug cheat-gui.py entry; move the backup elsewhere or remove its .py extension.
-3. Start the game. The diagnostic dialog appears after resources finish loading and the main menu opens.
-4. The dialog shows HTTP status, the Python debug port, and file checks for pgvz, pgvztool, and gui. You may test the page while the dialog is open.
-5. The same diagnostic information is written to mods/pgvztool-debug-report.txt. Under normal operation, both the dialog and report should exist.
-6. Record the diagnostic information, exit the game, and troubleshoot the reported errors.
-7. After the errors are resolved and the tool works normally, restore the regular cheat-gui.py. After confirming the regular entry is restored, you may delete pgvztool-debug-report.txt.
-
-How to handle each diagnostic:
-
-1. No dialog and no pgvztool-debug-report.txt
-   Check that you copied the debug entry to the correct mods folder and named it cheat-gui.py. On PC, check that you have not disabled ironpython_enabled in user_config.json.
-
-2. Only one of the dialog and pgvztool-debug-report.txt exists
-   The debug entry encountered an internal error. Preserve the available dialog contents or report file and send it to the project developer together with the game version, operating system, and device information.
-
-3. HTTP <port>: OK, but the page cannot open
-   On the device running the game, open http://localhost:<port> using the port shown in the report. Then check the firewall, proxy, VPN, browser security settings, and local network environment.
-
-4. HTTP 58080–58089: 失败（...） (HTTP failed)
-   Use the exception in parentheses to diagnose it. For an occupied port, close other game instances, local services, and duplicate .py entries, then restart. For permission or network errors, check security software and system network restrictions.
-   If the report says “仅静态文件，GUI API 加载失败” (static files only, GUI API failed to load), recopy pgvztool/ from the same release and restart the game.
-
-5. Python 调试端口: N (Python debug port)
-   The Debug tab automatically displays the port for this game session.
-
-6. Python 调试端口: 读取失败（...） (Python debug port unavailable)
-   Confirm that the latest supported game version is installed and copy the debug script again. If the error remains, preserve the complete exception. It usually means the game's internal type or field no longer matches the debug entry and should be reported to the project maintainer.
-
-7. 文件检查：OK (File check: OK)
-   The key files for all three components exist. If the page or buttons still fail, restore the regular entry and retry. Keep the complete error shown under “Result”. The file check verifies presence only.
-
-8. pgvz or pgvztool reports 目录缺失/缺 (missing directory/file)
-   Fully exit the game and delete the corresponding old directory from mods before copying the complete directory from the release package. Both packages must come from the same release.
-
-9. gui reports 目录缺失/缺 or index.html 读取失败 (missing/read failure)
-   Fully exit the game, delete the old gui directory, and copy it completely from the same release package. On Android, extract again or use another file manager if necessary.
+If startup fails, the mod appends the time, startup stage and error details to mods/pgvztool-error.log. A successful launch leaves the log untouched.
+Check the timestamps for errors from the current launch. If all HTTP ports are busy, check for other game instances, local services and duplicate entry scripts.
+If you see no new entries, check that IronPython is enabled, cheat-gui.py is directly inside mods and the folder is writable. The mod cannot log errors if its entry script never runs.
 
 ===== Source and License =====
 

@@ -101,11 +101,11 @@ Main.Initialize()
 模组加载线程只导入 `Sexy` 并每 100 毫秒检查游戏就绪标志。观察到
 `gSexyAppBase` 已创建且 `mLoadingThreadStarted` 为 `true` 后，加载线程才导入 `pgvztool`，
 加载 `pgvz` 并注册 Hook。浏览器通过 `/api/status` 查询这次加载的结果。
-调试入口收到首次状态请求后，以相同的就绪条件启动加载。协议详见 [启动就绪探测](cheat-gui-protocol.md#启动就绪探测)。
+协议详见 [启动就绪探测](cheat-gui-protocol.md#启动就绪探测)。
 
 ## 修复边界
 
-当前方案保护正式入口和调试入口通过 HTTP 启动模组的初始化顺序，但不能修改游戏已经创建的
+当前方案保证 `cheat-gui.py` 按上述顺序加载模组，但不能修改游戏已经创建的
 错误静态数组，也不能约束其他代码：
 
 - 如果仍安装旧的顶层 `cheat.py`，它会在游戏场地常量就绪前执行；

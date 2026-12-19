@@ -1,4 +1,3 @@
-import ast
 import http.client
 import http.server
 import json
@@ -10,20 +9,9 @@ import tempfile
 import threading
 import types
 import unittest
-import urllib.parse
 from unittest.mock import Mock, patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-
-
-def handler_from_entry(filename, mods):
-    if filename == 'cheat-gui.py':
-        return runpy.run_path(str(ROOT / 'pgvztool/gui_http.py'))['_GUIHandler']
-    tree = ast.parse((ROOT / filename).read_text(encoding='utf-8-sig'))
-    cls = next(node for node in ast.walk(tree) if isinstance(node, ast.ClassDef) and node.name == '_GUIHandler')
-    namespace = {'http': http, 'urllib': urllib, 'os': os, 'modsDirPath': str(mods)}
-    exec(compile(ast.Module(body=[cls], type_ignores=[]), filename, 'exec'), namespace)
-    return namespace['_GUIHandler']
 
 
 class GuiHttpPathTests(unittest.TestCase):
@@ -42,8 +30,6 @@ class GuiHttpPathTests(unittest.TestCase):
         io = types.ModuleType('System.IO')
         io.Path = types.SimpleNamespace(Combine=os.path.join)
         io.Directory = types.SimpleNamespace(Exists=lambda _: True)
-        io.File = Mock()
-        io.File.Exists.return_value = False
         system = types.ModuleType('System')
         system.IO = io
         system.Environment = types.SimpleNamespace(CurrentDirectory=str(self.mods))
@@ -68,11 +54,14 @@ class GuiHttpPathTests(unittest.TestCase):
         # 保留 create_server 和 GuiRuntime 构造流程，仅替换实际监听的服务器。
         source = self.mods / 'mods' / 'pgvztool' / 'gui_http.py'
         source.parent.mkdir(parents=True)
+        (self.mods / 'mods' / 'pgvz').mkdir()
+        (self.mods / 'mods' / 'pgvz' / 'version.py').write_text("MOD_VERSION = 'test'\n", encoding='utf-8')
+        self.log = self.mods / 'mods' / 'pgvztool-error.log'
         source.write_bytes((ROOT / 'pgvztool/gui_http.py').read_bytes()
                            + b'\nfrom gui_startup_probe import bind as _ThreadingServer\n')
         return modules, assembly, server
 
-    def test_formal_entry_defers_debug_port_lookup_and_http_to_one_worker(self):
+    def test_entry_defers_debug_port_lookup_and_http_to_one_worker(self):
         filename = ROOT / 'cheat-gui.py'
         code = compile(filename.read_bytes(), str(filename), 'exec')
         modules, assembly, server = self._startup_modules()
@@ -107,6 +96,7 @@ class GuiHttpPathTests(unittest.TestCase):
                 server.serve_forever.assert_called_once_with()
                 server.server_close.assert_called_once_with()
 
+                self.assertFalse(self.log.exists())
                 field.GetValue.return_value = None
                 exec(code, {})
                 thread.call_args.kwargs['target']()
@@ -115,37 +105,69 @@ class GuiHttpPathTests(unittest.TestCase):
                 self.assertEqual(status['debugPortError'], 'IronPyInteractive.mWS has not been created')
                 self.assertIsNone(status['error'])
                 self.assertEqual(server.serve_forever.call_count, 2)
+                self.assertIn(status['debugPortError'], self.log.read_text(encoding='utf-8'))
 
-    def test_debug_entry_reports_runtime_port_even_when_http_binding_fails(self):
-        filename = ROOT / 'debug/cheat-gui.py'
-        code = compile(filename.read_bytes(), str(filename), 'exec')
-        modules, assembly, server = self._startup_modules()
+    def test_entry_and_version_failures_are_recorded_before_mod_import(self):
+        modules, _, server = self._startup_modules()
         with patch.dict(sys.modules, modules), patch.object(sys, 'path', list(sys.path)):
-            with patch.object(threading, 'Thread'), patch('builtins.open', wraps=open) as source:
-                scope = {}
-                exec(code, scope)
-                self.assertIs(scope['_gui_runtime'], server.runtime)
-                assembly.GetType.assert_called_once_with('LawnMod.IronPyInteractive')
-                self.assertIn('Python 调试端口: 8093', scope['_report_message'])
+            with patch.object(threading, 'Thread') as thread:
+                thread.return_value.start.side_effect = RuntimeError('thread unavailable')
+                runpy.run_path(str(ROOT / 'cheat-gui.py'))
+                self.assertIn('thread unavailable', self.log.read_text(encoding='utf-8'))
+                thread.return_value.start.side_effect = None
+                (self.mods / 'mods' / 'pgvz' / 'version.py').write_text('bad syntax', encoding='utf-8')
+                thread.call_args.kwargs['target']()
+                server.serve_forever.assert_called_once_with()
+                self.assertIn('SyntaxError', self.log.read_text(encoding='utf-8'))
 
-                with patch.object(modules['gui_startup_probe'], 'bind', side_effect=OSError('occupied')) as bind:
-                    exec(code, scope)
+    def test_http_startup_errors_append_tracebacks_and_success_leaves_log_untouched(self):
+        modules, _, server = self._startup_modules()
+        filename = ROOT / 'cheat-gui.py'
+        code = compile(filename.read_bytes(), str(filename), 'exec')
+        probe = modules['gui_startup_probe']
+        with patch.dict(sys.modules, modules), patch.object(sys, 'path', list(sys.path)):
+            with patch.object(threading, 'Thread') as thread:
+                exec(code, {})
+                serve = thread.call_args.kwargs['target']
+                with patch.object(probe, 'bind', side_effect=OSError('occupied')) as bind:
+                    serve()
                     self.assertEqual(bind.call_count, 10)
-                    self.assertEqual(assembly.GetType.call_count, 2)
-                    self.assertIn('occupied', scope['_report_message'])
-                    self.assertIn('Python 调试端口: 8093', scope['_report_message'])
+                first = self.log.read_text(encoding='utf-8')
+                self.assertEqual(first.count('[PGvZTool]'), 1)
+                self.assertIn('GUI HTTP 服务', first)
+                self.assertIn('Traceback', first)
+                self.assertIn('OSError: occupied', first)
 
-                assembly.GetType.return_value.GetField.return_value.GetValue.return_value = None
-                exec(code, scope)
-                self.assertIsNone(server.runtime.debug_port)
-                self.assertIn('IronPyInteractive.mWS has not been created', scope['_report_message'])
+                with patch.object(probe, 'bind', side_effect=[OSError('occupied'), server]):
+                    serve()
+                self.assertEqual(self.log.read_text(encoding='utf-8'), first)
 
-                source.side_effect = FileNotFoundError('missing gui_http.py')
-                with patch.object(http.server.HTTPServer, '__init__', return_value=None), \
-                        patch.object(http.server.HTTPServer, 'server_port', 58080, create=True):
-                    exec(code, scope)
-                self.assertIn('仅静态文件', scope['_report_message'])
-                self.assertIn('pgvztool/gui_http.py 未加载', scope['_report_message'])
+                (self.mods / 'mods' / 'pgvztool' / 'gui_http.py').unlink()
+                serve()
+                errors = self.log.read_text(encoding='utf-8')
+                self.assertTrue(errors.startswith(first))
+                self.assertIn('FileNotFoundError', errors[len(first):])
+                self.assertIn('gui_http.py', errors[len(first):])
+
+    def test_mod_import_failure_reaches_status_even_when_logging_fails(self):
+        modules, _, server = self._startup_modules()
+        modules['Sexy'] = types.SimpleNamespace(GlobalStaticVars=types.SimpleNamespace(
+            gSexyAppBase=types.SimpleNamespace(mLoadingThreadStarted=True)))
+        modules['Lawn'] = types.SimpleNamespace(LawnApp=types.SimpleNamespace(AppVersionNumber='PGvZ 1.4.5'))
+        modules['pgvztool'] = types.ModuleType('pgvztool')
+        with patch.dict(sys.modules, modules), patch.object(sys, 'path', list(sys.path)):
+            with patch.object(threading, 'Thread') as thread:
+                runpy.run_path(str(ROOT / 'cheat-gui.py'))
+                thread.call_args.kwargs['target']()
+                thread.call_args.kwargs['target']()
+                status = server.runtime.status()
+                self.assertTrue(status['ready'])
+                self.assertIn('Traceback', status['error'])
+                self.assertIn('gui_dispatcher', status['error'])
+                self.assertIn(status['error'].rstrip(), self.log.read_text(encoding='utf-8'))
+                with patch('builtins.open', side_effect=PermissionError('log not writable')):
+                    server.runtime._load_mod()
+                self.assertIn('gui_dispatcher', server.runtime.status()['error'])
 
     def test_port_selection_publishes_first_success_and_stops_after_ten_attempts(self):
         for unavailable in (0, 1, 9, 10):
@@ -164,54 +186,51 @@ class GuiHttpPathTests(unittest.TestCase):
                 with patch.dict(module, GuiRuntime=Mock(return_value=runtime), _ThreadingServer=Mock(side_effect=bind)):
                     if expected_port is None:
                         with self.assertRaises(OSError):
-                            create_server(self.mods, 58080, 'instance')
+                            create_server(self.mods, 58080, 'instance', Mock())
                     else:
-                        server = create_server(self.mods, 58080, 'instance')
+                        server = create_server(self.mods, 58080, 'instance', Mock())
                         self.assertEqual(server.server_port, expected_port)
                     attempts = [call.args[0] for call in module['_ThreadingServer'].call_args_list]
                     self.assertEqual(attempts, list(range(58080, 58080 + min(unavailable + 1, 10))))
                 runtime.start.assert_called_once_with()
 
-    def test_both_entries_reject_escaped_paths_and_serve_gui_files(self):
-        for filename in ('cheat-gui.py', 'debug/cheat-gui.py'):
-            with self.subTest(filename=filename):
-                handler = handler_from_entry(filename, self.mods)
-                server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
-                server.runtime = types.SimpleNamespace(mods_dir=str(self.mods))
-                thread = threading.Thread(target=server.serve_forever, daemon=True)
-                thread.start()
-                try:
-                    for url in ('/../secret.txt', '/%2e%2e/secret.txt', '/..%5csecret.txt',
-                                '/../gui-other/secret.txt'):
-                        connection = http.client.HTTPConnection('127.0.0.1', server.server_port)
-                        connection.request('GET', url)
-                        response = connection.getresponse()
-                        self.assertEqual(response.status, 403, url)
-                        self.assertNotIn(b'PRIVATE OUTSIDE FILE', response.read())
-                        connection.close()
-                    for url, expected in (('/', b'GUI index'), ('/styles.css?v=1#fragment', b'GUI style'),
-                                          ('/js/../styles.css', b'GUI style')):
-                        connection = http.client.HTTPConnection('127.0.0.1', server.server_port)
-                        connection.request('GET', url)
-                        response = connection.getresponse()
-                        self.assertEqual(response.status, 200)
-                        self.assertEqual(response.read(), expected)
-                        connection.close()
-                finally:
-                    server.shutdown()
-                    server.server_close()
-                    thread.join()
+    def test_reject_escaped_paths_and_serve_gui_files(self):
+        handler = runpy.run_path(str(ROOT / 'pgvztool/gui_http.py'))['_GUIHandler']
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
+        server.runtime = types.SimpleNamespace(mods_dir=str(self.mods))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            for url in ('/../secret.txt', '/%2e%2e/secret.txt', '/..%5csecret.txt',
+                        '/../gui-other/secret.txt'):
+                connection = http.client.HTTPConnection('127.0.0.1', server.server_port)
+                connection.request('GET', url)
+                response = connection.getresponse()
+                self.assertEqual(response.status, 403, url)
+                self.assertNotIn(b'PRIVATE OUTSIDE FILE', response.read())
+                connection.close()
+            for url, expected in (('/', b'GUI index'), ('/styles.css?v=1#fragment', b'GUI style'),
+                                  ('/js/../styles.css', b'GUI style')):
+                connection = http.client.HTTPConnection('127.0.0.1', server.server_port)
+                connection.request('GET', url)
+                response = connection.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.read(), expected)
+                connection.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
 
     def test_link_targets_are_not_resolved_for_directory_check(self):
-        for filename in ('cheat-gui.py', 'debug/cheat-gui.py'):
-            cls = handler_from_entry(filename, self.mods)
-            handler = cls.__new__(cls)
-            handler.server = types.SimpleNamespace(runtime=types.SimpleNamespace(mods_dir=str(self.mods)))
-            outside = str(self.mods / 'secret.txt')
-            # Model a user-created link; translation keeps the path under gui without resolving its target.
-            with patch.object(os.path, 'realpath', return_value=outside):
-                self.assertEqual(handler.translate_path('/linked/secret.txt'),
-                                 str(self.mods / 'gui' / 'linked' / 'secret.txt'))
+        cls = runpy.run_path(str(ROOT / 'pgvztool/gui_http.py'))['_GUIHandler']
+        handler = cls.__new__(cls)
+        handler.server = types.SimpleNamespace(runtime=types.SimpleNamespace(mods_dir=str(self.mods)))
+        outside = str(self.mods / 'secret.txt')
+        # Model a user-created link; translation keeps the path under gui without resolving its target.
+        with patch.object(os.path, 'realpath', return_value=outside):
+            self.assertEqual(handler.translate_path('/linked/secret.txt'),
+                             str(self.mods / 'gui' / 'linked' / 'secret.txt'))
 
     def test_status_submit_and_poll_share_the_static_file_listener(self):
         namespace = runpy.run_path(str(ROOT / 'pgvztool/gui_http.py'))
@@ -268,9 +287,8 @@ class GuiHttpPathTests(unittest.TestCase):
         metadata.write_text("MOD_VERSION = '1.18.1'\nSUPPORTED_GAME_VERSIONS = ('1.4.3',)\n", encoding='utf-8')
         namespace = runpy.run_path(str(ROOT / 'pgvztool/gui_http.py'))
         with patch.dict(namespace['GuiRuntime'].__init__.__globals__, _get_websocket_port=lambda: 8093):
-            runtime = namespace['GuiRuntime'](str(self.mods), 'current-game')
-        with patch.object(runtime, 'start'):
-            self.assertEqual(runtime.status()['debugPort'], 8093)
+            runtime = namespace['GuiRuntime'](str(self.mods), 'current-game', lambda stage, error: str(error))
+        self.assertEqual(runtime.status()['debugPort'], 8093)
         sexy = types.ModuleType('Sexy')
         sexy.GlobalStaticVars = types.SimpleNamespace(
             gSexyAppBase=types.SimpleNamespace(mLoadingThreadStarted=True),
@@ -279,13 +297,12 @@ class GuiHttpPathTests(unittest.TestCase):
         lawn.LawnApp = types.SimpleNamespace(AppVersionNumber='PGvZ 1.4.3')
         broken_mod = types.ModuleType('pgvztool')
         with patch.dict(sys.modules, {'Sexy': sexy, 'Lawn': lawn, 'pgvztool': broken_mod}):
-            runtime.status()
+            runtime.start()
             self.assertTrue(runtime._done.wait(2))
             status = runtime.status()
         self.assertTrue(status['ready'])
         self.assertEqual(status['debugPort'], 8093)
         self.assertIsNone(runtime.dispatcher)
-        self.assertIn('Traceback', status['error'])
         self.assertIn('gui_dispatcher', status['error'])
         self.assertEqual((status['version'], status['modVersion'], status['supportedVersions']),
                          ('1.4.3', '1.18.1', ('1.4.3',)))

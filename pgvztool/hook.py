@@ -264,7 +264,7 @@ def GameSelector__ButtonDepress(orig, selector: Lawn.GameSelector, button_id: in
             lawnapp.KillDialog(_GUI_OPEN_FAILED_DIALOG_ID)
             lawnapp.DoDialog(
                 _GUI_OPEN_FAILED_DIALOG_ID, True, '无法打开网页',
-                '因端口绑定失败，无法打开修改器网页客户端！', '好的', 3,
+                '端口绑定失败，请查看错误日志。\nmods/pgvztool-error.log', '好的', 3,
             )
 
 

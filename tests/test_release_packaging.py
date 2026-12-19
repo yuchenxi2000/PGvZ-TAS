@@ -93,6 +93,8 @@ class ReleasePackagingTests(unittest.TestCase):
         self.assertFalse((stage / "stale.txt").exists())
         with zipfile.ZipFile(archive) as package:
             self.assertEqual(package.read("pgvz/version.py"), self.original_version)
+            self.assertFalse(any(name.startswith("debug/") for name in package.namelist()))
+            self.assertIn("mods/pgvztool-error.log", package.read(builder.README_NAME).decode("utf-8"))
         self.assert_source_unchanged()
 
     def test_version_override_is_applied_inside_both_package_modes(self):

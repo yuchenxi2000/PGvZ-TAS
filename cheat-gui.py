@@ -5,18 +5,31 @@
 import sys
 import System
 import System.IO
-# 貌似手机版不需要设置路径也能正常运行，但这里还是加上以防万一
-# Android: IronPython库在 CurrentDirectory/IronPython/Libs
-pyLibPath = System.IO.Path.Combine(System.Environment.CurrentDirectory, 'IronPython', 'Libs')
-if not System.IO.Directory.Exists(pyLibPath):
-    # Windows: IronPython库在游戏主程序同目录下的lib
-    pyLibPath = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.Environment.ProcessPath), 'lib')
-modsDirPath = System.IO.Path.Combine(System.Environment.CurrentDirectory, 'mods')
-sys.path.append(pyLibPath)
-sys.path.append(modsDirPath)
 
-import threading
-from types import ModuleType
+modsDirPath = System.IO.Path.Combine(System.Environment.CurrentDirectory, 'mods')
+
+
+def _log_error(stage, error):
+    """即使 HTTP 模块无法加载，也能记录启动异常并返回网页所需的错误详情。"""
+    try:
+        import traceback
+        detail = ''.join(traceback.format_exception(type(error), error, error.__traceback__))
+    except Exception:
+        detail = '{}: {}'.format(type(error).__name__, error)
+    message = '[PGvZTool] {}\n{}\n'.format(stage, detail.rstrip())
+    try:
+        import time
+        path = System.IO.Path.Combine(modsDirPath, 'pgvztool-error.log')
+        with open(path, 'a', encoding='utf-8') as log:
+            log.write('[{}] {}'.format(time.strftime('%Y-%m-%d %H:%M:%S'), message))
+    except Exception:
+        pass
+    try:
+        import Sexy
+        Sexy.Debug.Log(Sexy.DebugType.Error, message)
+    except Exception:
+        pass
+    return detail
 
 
 def _serve_gui():
@@ -27,15 +40,25 @@ def _serve_gui():
         with open(path, 'rb') as source:
             exec(compile(source.read(), path, 'exec'), module.__dict__)
         sys.modules[module.__name__] = module
-        server = module.create_server(modsDirPath, 58080, System.Guid.NewGuid().ToString('N'))
+        server = module.create_server(modsDirPath, 58080, System.Guid.NewGuid().ToString('N'), _log_error)
         try:
             server.serve_forever()
         finally:
             server.server_close()
-    except Exception:
-        import traceback
-        import Sexy
-        Sexy.Debug.Log(Sexy.DebugType.Error, '[PGvZTool] GUI HTTP server failed:\n' + traceback.format_exc())
+    except Exception as error:
+        _log_error('GUI HTTP 服务', error)
 
 
-threading.Thread(target=_serve_gui, daemon=True).start()
+try:
+    # Android 的标准库在 IronPython/Libs，Windows 在游戏主程序同目录的 lib。
+    pyLibPath = System.IO.Path.Combine(System.Environment.CurrentDirectory, 'IronPython', 'Libs')
+    if not System.IO.Directory.Exists(pyLibPath):
+        pyLibPath = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.Environment.ProcessPath), 'lib')
+    sys.path.append(pyLibPath)
+    sys.path.append(modsDirPath)
+
+    import threading
+    from types import ModuleType
+    threading.Thread(target=_serve_gui, daemon=True).start()
+except Exception as error:
+    _log_error('启动修改器入口', error)

@@ -30,18 +30,18 @@ def _get_websocket_port():
 
 
 class GuiRuntime:
-    def __init__(self, mods_dir, instance):
+    def __init__(self, mods_dir, instance, log_error):
         self.mods_dir = mods_dir
         self.instance = instance
+        self._log_error = log_error
         self.debug_port_error = None
         try:
             self.debug_port = _get_websocket_port()
         except Exception as error:
-            # 端口读取失败时仍启动 HTTP 服务，网页和诊断报告共用失败原因。
+            # 端口读取失败时仍启动 HTTP 服务。
             self.debug_port = None
             self.debug_port_error = str(error) or type(error).__name__
-        self._lock = threading.Lock()
-        self._started = False
+            log_error('读取 Python WebSocket 端口', error)
         self._done = threading.Event()
         self._dispatcher = None
         self._error = None
@@ -52,15 +52,11 @@ class GuiRuntime:
         try:
             with open(path, 'rb') as source:
                 exec(compile(source.read(), path, 'exec'), self._metadata)
-        except (OSError, ValueError, SyntaxError):
-            pass
+        except (OSError, ValueError, SyntaxError) as error:
+            log_error('读取 pgvz/version.py', error)
 
     def start(self):
-        with self._lock:
-            if self._started:
-                return
-            self._started = True
-            threading.Thread(target=self._load_mod, daemon=True).start()
+        threading.Thread(target=self._load_mod, daemon=True).start()
 
     def _load_mod(self):
         try:
@@ -78,9 +74,8 @@ class GuiRuntime:
             self._version = parts[1] if len(parts) > 1 else ''
             from pgvztool import gui_dispatcher
             self._dispatcher = gui_dispatcher
-        except Exception:
-            import traceback
-            self._error = traceback.format_exc()
+        except Exception as error:
+            self._error = self._log_error('加载修改器', error)
         finally:
             self._done.set()
 
@@ -89,7 +84,6 @@ class GuiRuntime:
         return self._dispatcher if self._done.is_set() else None
 
     def status(self):
-        self.start()
         ready = self._done.is_set()
         return {
             'instance': self.instance,
@@ -203,23 +197,20 @@ class _ThreadingServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
         super().__init__(('127.0.0.1', port), _GUIHandler)
 
 
-def create_server(mods_dir, port, instance, *, load_on_request=False):
+def create_server(mods_dir, port, instance, log_error):
     global bound_port
-    runtime = GuiRuntime(mods_dir, instance)
+    runtime = GuiRuntime(mods_dir, instance, log_error)
     ports = range(port, port + 10)
     try:
         for candidate in ports:
             try:
                 server = _ThreadingServer(candidate, runtime)
-            except OSError as error:
+            except OSError:
                 if candidate == ports[-1]:
-                    # HTTP 绑定失败时，调试入口仍可报告独立的 WebSocket 端口。
-                    error.runtime = runtime
                     raise
             else:
                 bound_port = server.server_port
                 return server
     finally:
-        # 正式入口即使无法监听，仍加载游戏内功能。绑定成功时先公布端口。
-        if not load_on_request:
-            runtime.start()
+        # 即使无法监听，仍加载游戏内功能。绑定成功时先公布端口。
+        runtime.start()

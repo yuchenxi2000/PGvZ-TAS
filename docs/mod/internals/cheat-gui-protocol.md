@@ -37,7 +37,16 @@ HTTP 模块加载、版本文件读取和端口监听均在后台进行。模组
 加载是否结束的 `ready`、`error`（导入失败的完整调用栈）、
 `version`、`modVersion` 和 `supportedVersions`。版本声明从 `pgvz/version.py` 独立读取，因此包导入
 失败时仍可提示游戏与模组版本是否匹配。网页在 `ready:false` 时继续询问，加载失败时显示错误。
-调试入口收到首次状态请求后才启动同一加载流程。
+
+### 启动错误日志
+
+`cheat-gui.py` 在加载 HTTP 模块前定义 `_log_error()`，并通过 `create_server()` 传给
+`GuiRuntime`。入口启动、HTTP 服务、版本读取、Python 调试端口读取或模组导入出错时，
+按本地时间将阶段和异常调用栈追加到 `mods/pgvztool-error.log`，同时尝试输出到游戏控制台。
+若标准库无法格式化调用栈，则记录异常类型和消息。写日志失败不影响网页返回原始错误。
+
+启动时不遍历安装目录。HTTP 端口依次尝试绑定，全部失败才记录最后一次异常。
+无论绑定是否成功，都会启动模组加载线程。`/api/status` 只读取状态，不触发加载。
 
 ## HTTP 接口
 
@@ -67,10 +76,6 @@ PGvZ 1.4.5 的 `IronPyInteractive.Serve()` 调用 `FindAvailablePort()` 从 `808
 `/api/status` 也可以返回 `debugPort`。端口读取失败时该字段为 `null`，原因由 `debugPortError`
 单独返回，不影响 HTTP 服务启动和普通操作。端口读取成功时 `debugPortError` 为 `null`。
 
-调试入口直接从 `server.runtime` 读取诊断信息。若所有 HTTP 端口都绑定失败，最后一个
-`OSError` 携带同一份 `runtime`，报告仍能列出 Python 调试端口。若 `gui_http.py` 未加载，
-调试入口仍尝试提供静态页面，并在报告中注明无法读取端口的原因。
-
 首次查询期间网页提示正在获取端口，获取成功后用一行文字显示当前端口。网页只判断是否取得
 `debugPort`，不再校验类型和范围。状态请求或端口读取失败时显示原因，取得端口前禁用「发送代码」。
 只有点击「发送代码」才连接游戏报告的本机端口，网页不探测其他端口。
@@ -86,7 +91,7 @@ Python 调试代码调用游戏对象时仍需遵守主线程约束。
 
 ### HTTP 静态文件边界
 
-正式和调试入口以 `mods/gui/` 为 URL 根目录。URL 解码后统一斜杠，通过 `abspath()`
+HTTP 服务以 `mods/gui/` 为 URL 根目录。URL 解码后统一斜杠，通过 `abspath()`
 规范化路径，再用 `normcase()` 比较目录边界，允许 `gui` 本身及其子路径，拒绝穿越到父目录
 或同名前缀的相邻目录。越界的 GET/HEAD 请求返回 403；查询参数不参与文件定位。
 

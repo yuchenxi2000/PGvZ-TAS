@@ -1,10 +1,11 @@
 # 更新日志
 
-## [unreleased]
+## [1.19.3] - 2026-12-19
 
 ### 改进
 
-- 网页「调试」页直接使用 `GuiRuntime` 启动时读取的 Python WebSocket 端口，移除手动输入框和前端端口校验。获取成功时显示端口号，失败时显示原因并禁用「发送代码」。诊断报告使用同一份端口信息。
+- 移除独立调试入口及安装文件检查。启动异常会追加到 `mods/pgvztool-error.log`，正常启动不创建或改写日志。端口绑定失败时，点击主界面「修改器」可在弹窗中查看日志路径。
+- 网页「调试」页直接使用 `GuiRuntime` 启动时读取的 Python WebSocket 端口，移除手动输入框和前端端口校验。获取成功时显示端口号，失败时显示原因并禁用「发送代码」。
 
 ### 文档
 
@@ -637,7 +638,7 @@
 - 修复安卓部分区域无法自动收集、移除天尸诅咒不完整，以及过长命令结果挤出网页界面的问题。
 - 进入月夜无尽前检查屋顶无尽存档，避免未经提示直接覆盖。
 
-[unreleased]: https://github.com/yuchenxi2000/PGvZ-TAS/compare/v1.19.2...main
+[1.19.3]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.19.3
 [1.19.2]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.19.2
 [1.19.1]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.19.1
 [1.19.0]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.19.0
