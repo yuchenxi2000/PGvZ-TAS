@@ -31,7 +31,7 @@ Wait for “Ready” in the header before using the regular controls. [Installat
 - **Item placement**: Select plant/zombie/item types and properties in the web UI, then click to place them on the field
 - **Easy Place**: In the Board tab, turn on “Enable Easy Place” and choose an “Easy Place Mode.” Click the Easy Place button in-game. Its icon shows the current mode and selected object. In the desktop layout, the button sits to the left of the horizontal seed bank. In the mobile layout, it usually sits between the sun counter and the progress meter, or between the meter and the menu when both the shovel and glove are visible. On PC, left-click to place and right-click to exit. On Android, tap the board to place and tap the Easy Place button again to exit. Use Portal mode to move portals.
 - **TAS tool**: In Basics, turn on “Enable TAS” in “Common Cheats.” The bottom-right corner shows Save, Undo (save the current state first if playing live), Redo, Adv (advance one frame and pause), and in-game time (`t`).
-- **Custom keybinds**: Rebind seed packet selection, shovel, glove, quick place, TAS actions, pause and other keys. Common non-English input methods are supported. See [docs/mod/user-guide/keybinds.md](docs/mod/user-guide/keybinds.md)
+- **Custom keybinds**: Rebind seed packet selection, shovel, glove, trashcan, quick place, TAS actions, pause and other keys. Common non-English input methods are supported. See [docs/mod/user-guide/keybinds.md](docs/mod/user-guide/keybinds.md)
 
 The screenshot shows how to use Easy Place and the TAS tools. The taco is a placeholder in the screenshot. In-game, the Easy Place icon changes with the placement mode and selected object.
 

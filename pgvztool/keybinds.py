@@ -6,6 +6,13 @@ from pathlib import Path
 import Lawn
 import Sexy
 import System
+import clr
+from System.Reflection import BindingFlags
+
+
+_try_discard_held_object = clr.GetClrType(Lawn.Board).GetMethod(
+    'TryDiscardHeldObject', BindingFlags.Instance | BindingFlags.NonPublic
+)
 
 
 class KeybindHandler:
@@ -19,6 +26,7 @@ class KeybindHandler:
     }
     CUSTOM_ACTION_CHARS = {
         'glove':      '-',
+        'trashcan':   'k',
         'easy_place': '=',
         'tas_save':    'u',
         'tas_undo':    'i',
@@ -29,6 +37,7 @@ class KeybindHandler:
         'pause':      ' ',
         'shovel':     '`',
         'glove':      CUSTOM_ACTION_CHARS['glove'],
+        'trashcan':   CUSTOM_ACTION_CHARS['trashcan'],
         'easy_place': CUSTOM_ACTION_CHARS['easy_place'],
         'tas_save':    CUSTOM_ACTION_CHARS['tas_save'],
         'tas_undo':    CUSTOM_ACTION_CHARS['tas_undo'],
@@ -145,7 +154,10 @@ class KeybindHandler:
         """返回物理按键到游戏默认功能字符的映射。"""
         result = {}
         # 游戏原生快捷键也要走 KeyDown，避免被输入法截获。
-        for default_ch in self.DEFAULT_BINDINGS.values():
+        for name, default_ch in self.DEFAULT_BINDINGS.items():
+            # 丢弃不可撤销，改键后不再保留默认键，避免误丢。
+            if name == 'trashcan' and self._bindings.get(name, default_ch) != default_ch:
+                continue
             for physical_key in self._physical_keys(default_ch):
                 result[physical_key] = default_ch
 
@@ -185,6 +197,23 @@ class KeybindHandler:
                     if board.mCursorObject.mCursorType != Lawn.CursorType.Shovel:
                         board.RefreshSeedPacketFromCursor()
                     board.PickUpTool(Lawn.GameObjectType.Glove)
+            return True
+        if ch == self.CUSTOM_ACTION_CHARS['trashcan']:
+            if (board.mApp.mGameScene != Lawn.GameScenes.Playing
+                    or not board.HasTrashcan()
+                    or not board.CanInteractWithBoardButtons()
+                    or self._placer.is_grid_focus_active(board)
+                    or self._placer.is_grid_focus_selecting(board)):
+                return True
+            # 原生手套检查在 MouseUpWithPlant 中，丢弃方法本身不会检查。
+            if (board.mCursorObject.mCursorType == Lawn.CursorType.PlantFromGlove
+                    and board.mApp.mGameMode not in (Lawn.GameMode.ChallengeZenGarden, Lawn.GameMode.TreeOfWisdom)):
+                if not board.HasGlove():
+                    board.ClearCursor()
+                    return True
+                if not board.CanUseCombatTool(Lawn.GameObjectType.Glove):
+                    return True
+            _try_discard_held_object.Invoke(board, None)
             return True
         if ch == self.CUSTOM_ACTION_CHARS['easy_place']:
             if self._placer.can_toggle(board):

@@ -2,6 +2,10 @@
 
 ## [unreleased]
 
+### 新增
+
+- 垃圾桶可用时，按 `K` 丢弃手中的卡片或手套抓起的植物，无需移动鼠标。空手或持有其他工具时按键无效。可在 [keybinds.txt](docs/mod/user-guide/keybinds.md) 中通过 `trashcan` 改键。
+
 ### 文档
 
 - 记录[其他隐藏界面与弹窗](docs/game-mechanics/other/hidden-interfaces.md)，列出独立 Limbo 挑战页的 6 项定义、旧版跳关弹窗、试玩演示和注册提示，并说明购买页与其他游戏推荐列表的实现现状。

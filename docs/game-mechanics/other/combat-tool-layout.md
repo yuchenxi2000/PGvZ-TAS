@@ -38,6 +38,16 @@
 
 两种布局共用 `AtlasResources_600x1000`。铲子图标从底座左侧 7 像素处起绘；战斗手套图标宽 96 像素，从底座左侧 4 像素、上方 4 像素处起绘。修改器平时把底座顶边设为 `y=4`。原生震动仍会带动整组道具。
 
+## 垃圾桶命中与丢弃
+
+鼠标操作由 `MouseUpWithPlant()` 通过 `TrashcanHitTest()` 判断是否命中垃圾桶。[垃圾桶快捷键](../../mod/user-guide/keybinds.md)通过 `HasTrashcan()` 确认垃圾桶可用，检查战斗场景、按钮交互状态、格子放大状态和手套使用条件后，直接调用私有方法 `Board.TryDiscardHeldObject()`。修改器在加载时通过反射缓存该方法，两种布局均无需计算点击坐标。
+
+`TryDiscardHeldObject()` 只处理以下三种光标，成功时清空光标。空手或其他光标类型直接返回 `false`，无需先调用 `IsPlantInCursor()`。该方法自身不检查垃圾桶和手套是否可用。
+
+- `PlantFromBank` 调用 `SeedPacket.Discard()`。传送带移除该卡，普通卡槽停用卡片并开始冷却，老虎机只停用卡片。
+- `PlantFromUsableCoin` 删除拾取的卡片对象。
+- `PlantFromGlove` 解除抓取状态并删除植物。
+
 ## 源码入口
 
 | 文件 | 相关实现 |
