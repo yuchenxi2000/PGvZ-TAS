@@ -198,7 +198,7 @@ PC 的恢复设置只在每个游戏进程的首个成功连接时应用，手�
 ### 状态快照和选项应用
 
 `SyncRegistry` 注册 `cheat`（`CheatOption`）、`placer`（`Placer`）、`weather`
-（`WeatherControl`）和只读的 `speed`。`Serializable.to_dict()` 自动读取公开的简单实例属性和 `@property`，
+（`WeatherControl`）和只读的 `speed`、`waves`。`Serializable.to_dict()` 自动读取公开的简单实例属性和 `@property`，
 不需要登记字段表。`from_dict()` 按现有属性逐项应用：简单属性直接赋值，.NET 枚举通过
 `System.Enum.Parse()` 转换，不额外校验类型或范围。不存在、私有或不支持的属性会跳过；
 枚举转换失败、属性只读或赋值时出现类型转换错误，也跳过该项并继续处理其余选项。
@@ -281,6 +281,24 @@ PGvZ-TAS 在模组导入时安装 `ZBCheatDialog` 的 IL 钩子。复选框 5（
 有活动网页时，`DoUpdateFrames()` 在原方法返回后比较两项实际速度与最近发送的状态，按变化字段
 推送。原生按钮、脚本和直接写游戏字段的调试代码都通过这条路径更新网页。网页更新当前值和快捷档，
 输入草稿由用户编辑，提交中的动作由对应回包确认。相关底层限制见[游戏速度控制机制](../../game-mechanics/other/speed-control.md)。
+
+### 出怪列表
+
+`waves.status` 在无可用出怪表时为 `null`，否则包含关卡与轮次标识 `id` 和当前波号
+`current`。有活动网页时，主线程在 `DoUpdateFrames()` 之后检查变化，只推送状态。
+网页随时可打开弹窗。未连接或无可用出怪表时只显示提示，不请求游戏数据。
+换关、换轮、退出关卡或断线时网页清空旧表，保留弹窗的开关状态。弹窗打开且有可用
+关卡时，网页自动发送一次 `getZombieWaves`，不会自动重填。读取期间手动关闭弹窗，
+回包不会重新打开弹窗。
+
+`getZombieWaves` 和 `refillZombieWaves` 均接收 `{levelId}`。主线程在执行时重新校验
+标识和场景，关卡不匹配或不支持时返回 `WavesUnavailable`。选卡和战斗阶段均可重填。
+战斗中以主线程执行时的 `mCurrentWave` 为准，只更新尚未刷出的波次。
+成功时返回含 `status` 和 `table` 的只读同步消息。表格按请求统计，
+`table.levelId` 用于排除旧轮次数据，`types` 为僵尸枚举名数组，`rows` 依波次顺序保存
+与各列对应的数量。`flagWaves` 是与 `rows` 逐行对应的布尔数组，取自
+`Board.IsFlagWave(零基波号)`。网页仅在显示时将 0 留空，排序和合计仍使用原始数量。
+统计范围见[查看与重新填充出怪列表](../../game-mechanics/levels/zombie-wave-selection.md#查看与重新填充出怪列表)。
 
 ### 布阵码
 

@@ -151,6 +151,14 @@ window.PGvZI18n = (() => {
                 storm: '打雷',
                 rainStorm: '下雨打雷',
             },
+            waves: {
+                view: '查看出怪列表', title: '出怪列表', wave: '波次', current: '当前波次', total: '合计',
+                flag: '旗帜波',
+                loading: '正在读取出怪列表…',
+                refill: '重新填充出怪列表',
+                unavailable: '当前场景不支持查看出怪列表。',
+                failed: '操作失败，请在页面底部查看执行结果。',
+            },
             speed: {
                 global: {
                     title: '全局速度', current: '当前全局速度', scope: '包括菜单，换关后保留',
@@ -420,6 +428,14 @@ window.PGvZI18n = (() => {
                 rain: 'Rain',
                 storm: 'Thunder',
                 rainStorm: 'Rain & Thunder',
+            },
+            waves: {
+                view: 'View zombie waves', title: 'Zombie waves', wave: 'Wave', current: 'Current wave', total: 'Total',
+                flag: 'Flag wave',
+                loading: 'Loading zombie waves…',
+                refill: 'Reroll waves',
+                unavailable: 'Zombie waves are unavailable in this scene.',
+                failed: 'Check the result at the bottom of the page for error details.',
             },
             speed: {
                 global: {

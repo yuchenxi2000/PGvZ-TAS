@@ -8,6 +8,7 @@ from pgvz import SetGlobalSpeed
 from .cheat_actions import cheat_actions
 from .placer import placer
 from .speed import speed_control
+from .zombie_waves import zombie_waves
 from .sync import sync_reg
 
 
@@ -130,6 +131,8 @@ class GuiDispatcher:
             'playKonamiSound': (cheat_actions.PlayKonamiSound, ()),
             'playBackgroundMusic': (cheat_actions.PlayBackgroundMusic, (('tune', _enum(Lawn.MusicTune)),)),
             'setZombies': (cheat_actions.CheatSetZombies, (('types', _zombie_list), ('natural', _boolean))),
+            'getZombieWaves': (self._get_zombie_waves, (('levelId', _integer),)),
+            'refillZombieWaves': (self._refill_zombie_waves, (('levelId', _integer),)),
             'applyLineup': (cheat_actions.LineUpOnBoard, (('code', _string),)),
             'getLineup': (cheat_actions.GetLineup, ()),
             'getTerrain': (cheat_actions.GetTerrain, ()),
@@ -192,6 +195,14 @@ class GuiDispatcher:
     def _set_board_speed(self, board_id, value):
         speed_control.set_board(board_id, value)
         return sync_reg.read_state(speed='board')
+
+    def _get_zombie_waves(self, level_id):
+        zombie_waves.require_level(level_id)
+        return sync_reg.read_state(waves=('status', 'table'))
+
+    def _refill_zombie_waves(self, level_id):
+        zombie_waves.refill(level_id)
+        return sync_reg.read_state(waves=('status', 'table'))
 
     def _finish_locked(self, record, result):
         record['status'] = 'done'

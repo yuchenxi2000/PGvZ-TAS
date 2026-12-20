@@ -319,6 +319,168 @@ body {
     margin-left: 0;
 }
 
+.wave-summary {
+    display: flex;
+    margin-top: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.wave-actions {
+    margin-top: 12px;
+}
+
+.wave-summary strong {
+    color: var(--accent);
+    font-size: 15px;
+}
+
+.wave-summary .el-button {
+    margin-left: auto;
+}
+
+.wave-scroll {
+    --wave-row-height: 36px;
+    /* 表头、合计、3 个完整数据行，再为滚动到半行和横向滚动条留出空间。 */
+    --wave-min-height: calc(6 * var(--wave-row-height) + 2px + var(--wave-scrollbar, 18px));
+    position: relative;
+    max-height: max(var(--wave-min-height), 65vh);
+    max-height: max(var(--wave-min-height), min(68vh, 90dvh - 180px));
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--border-soft);
+    border-radius: 8px;
+}
+
+.wave-table {
+    width: 100%;
+    border-spacing: 0;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-main);
+}
+
+.wave-table th,
+.wave-table td {
+    height: var(--wave-row-height);
+    padding: 0 12px;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--border-soft);
+}
+
+.wave-table th,
+.wave-table tfoot td,
+.wave-table tbody td:last-child {
+    position: sticky;
+    background: var(--page-bg);
+    font-weight: 700;
+}
+
+.wave-table thead th {
+    top: 0;
+    z-index: 2;
+}
+
+.wave-table tfoot :is(th, td) {
+    bottom: 0;
+    z-index: 2;
+    border-top: 1px solid var(--border-soft);
+    border-bottom: 0;
+}
+
+.wave-table th:first-child {
+    left: 0;
+    border-right: 1px solid var(--border-soft);
+}
+
+.wave-table tr > :last-child {
+    right: 0;
+    border-left: 1px solid var(--border-soft);
+}
+
+.wave-table :is(thead, tfoot) tr > :is(:first-child, :last-child) {
+    z-index: 3;
+}
+
+.wave-table tfoot td:last-child {
+    color: var(--accent);
+    background: var(--accent-soft);
+}
+
+.wave-table .flag-wave,
+.wave-table .flag-wave th,
+.wave-table .flag-wave td:last-child {
+    color: #8b490b;
+    background: var(--warning-soft);
+}
+
+.wave-flag {
+    margin-right: 4px;
+    color: #bb5b08;
+}
+
+.wave-table .past,
+.wave-table .past th,
+.wave-table .past td:last-child {
+    color: #858b86;
+    background: #f4f4f4;
+}
+
+.wave-table [aria-current="step"],
+.wave-table [aria-current="step"] th,
+.wave-table [aria-current="step"] td:last-child {
+    color: var(--accent);
+    font-weight: 700;
+    background: var(--accent-soft);
+}
+
+@media (pointer: coarse) {
+    .wave-scroll {
+        --wave-scrollbar: 0px;
+    }
+}
+
+@media (max-height: 460px) {
+    .el-dialog.wave-dialog {
+        margin: 0 auto;
+        padding: 4px 10px;
+    }
+
+    .wave-dialog .el-dialog__header {
+        padding: 0 36px 4px 0;
+    }
+
+    .wave-heading {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px 18px;
+    }
+
+    .wave-summary {
+        flex: 1 1 auto;
+        margin-top: 0;
+    }
+
+    .wave-summary .el-button {
+        height: 30px;
+    }
+
+    .wave-scroll {
+        --wave-row-height: clamp(20px, 10vh, 30px);
+        max-height: max(var(--wave-min-height), 100vh - 42px);
+        max-height: max(var(--wave-min-height), 100dvh - 42px);
+        overscroll-behavior-y: auto;
+    }
+
+    .wave-table {
+        line-height: 18px;
+    }
+}
+
 .check-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

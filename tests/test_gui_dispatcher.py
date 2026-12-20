@@ -14,6 +14,19 @@ from unittest.mock import patch
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
+class WaveArray(dict):
+    def GetLength(self, dimension):
+        return (100, 50)[dimension]
+
+    def Clone(self):
+        return WaveArray(self)
+
+    @staticmethod
+    def Copy(source, start, target, offset, length):
+        for i in range(length):
+            target[divmod(offset + i, 50)] = source[divmod(start + i, 50)]
+
+
 class GuiDispatcherTests(unittest.TestCase):
     def setUp(self):
         self.calls = []
@@ -28,17 +41,24 @@ class GuiDispatcherTests(unittest.TestCase):
         self.lawn = types.ModuleType('Lawn')
         for name, members in {
             'SeedType': {'Peashooter': 0, 'Sunflower': 1},
-            'ZombieType': {'Normal': 0, 'Football': 1},
             'GridItemType': {'Ladder': 0, 'ScaryPot': 1},
             'GridItemState': {'ScaryPotLeaf': 0},
             'CoinType': {'Silver': 0},
-            'GameMode': {'Adventure': 0},
+            'GameScenes': {'Menu': 0, 'LevelIntro': 1, 'Playing': 2, 'ZombiesWon': 3},
+            'GameMode': {'Adventure': 0, 'Intro': 1, 'Upsell': 2, 'ChallengeIce': 3,
+                         'ChallengeZenGarden': 4, 'TreeOfWisdom': 5, 'ChallengeZombiquarium': 6,
+                         'ChallengeLastStand': 7},
             'ScaryPotType': {'None': 0, 'Sun': 1, 'Seed': 2, 'Zombie': 3},
             'BackgroundType': {'Num1Day': 0, 'Num6Boss': 5},
             'GridSquareType': {'None': 0, 'Grass': 1, 'Dirt': 2, 'Pool': 3, 'HighGround': 4, 'Shallow': 5},
             'PlantRowType': {'Dirt': 0, 'Normal': 1, 'Pool': 2, 'HighGround': 3, 'Shallow': 4},
         }.items():
             setattr(self.lawn, name, enum.Enum(name, members))
+        self.lawn.ZombieType = enum.IntEnum('ZombieType', {
+            'Invalid': -1, 'Normal': 0, 'Flag': 1, 'Football': 2, 'ZombieTypesCount': 3,
+        })
+        self.lawn.ZombieType.__str__ = lambda member: member.name
+        self.app.mGameScene = self.lawn.GameScenes.Menu
         self.lawn.MusicTune = enum.IntEnum('MusicTune', {
             'DayGrasswalk': 1, 'TitleCrazyDaveMainTheme': 7, 'ZenGardenSH': 14, 'MainMusic': 15,
         })
@@ -113,6 +133,8 @@ class GuiDispatcherTests(unittest.TestCase):
         package = types.ModuleType(package_name)
         package.__path__ = [str(ROOT / 'pgvztool')]
         system = types.ModuleType('System')
+        system.Array = WaveArray
+        system.Enum = types.SimpleNamespace(ToObject=lambda cls, index: cls(index))
         system.Object = types.SimpleNamespace(ReferenceEquals=lambda left, right: left is right)
         system.WeakReference = lambda target: types.SimpleNamespace(Target=target)
         modules = {'Lawn': self.lawn, 'pgvz': pgvz, 'pgvz.util': util, 'pgvz.version': version,
@@ -160,6 +182,8 @@ class GuiDispatcherTests(unittest.TestCase):
             self.dispatcher = self.dispatcher_module.gui_dispatcher
             self.speed_control = self.dispatcher_module.speed_control
             self.registry.register('speed', self.speed_control, read_only=True)
+            self.waves = self.dispatcher_module.zombie_waves
+            self.registry.register('waves', self.waves, read_only=True)
         self.main_thread = True
         self.registry.connect('client-1')
         self.main_thread = False
@@ -194,6 +218,155 @@ class GuiDispatcherTests(unittest.TestCase):
         self.run_tasks()
         self.assertEqual(self.board.mSunMoney, 9990)
         self.assertTrue(self.results()[0]['ok'])
+
+    def wave_board(self):
+        app, board, zombie = self.app, self.board, self.lawn.ZombieType
+        app.mGameScene = self.lawn.GameScenes.LevelIntro
+        app.mGameMode = self.lawn.GameMode.Adventure
+        app.mCreativeLevel = None
+        for name in ('IsWhackAZombieLevel', 'IsFinalBossLevel', 'IsIZombieLevel',
+                     'IsSquirrelLevel', 'IsScaryPotterLevel', 'IsCornRouletteLevel'):
+            setattr(app, name, lambda: False)
+        board.mLevelComplete = False
+        board.mNumWaves = 100
+        board.mCurrentWave = 0
+        board.IsFlagWave = lambda wave: wave in (3, 7)
+        board.mZombieAllowed = [True, False, True]
+        board.mZombiesInWave = WaveArray.fromkeys(((i, j) for i in range(100) for j in range(50)), zombie.Invalid)
+        board.mZombiesInWave[0, 0] = board.mZombiesInWave[0, 1] = zombie.Normal
+        board.mZombiesInWave[0, 2] = zombie.Invalid
+        board.mZombiesInWave[0, 3] = zombie.Football
+        for slot in range(50):
+            board.mZombiesInWave[99, slot] = zombie.Flag
+        board.mCutScene = types.SimpleNamespace(mPlacedZombies=True)
+        board.RemoveCutsceneZombies = lambda: self.calls.append('preview')
+
+        def reroll():
+            self.calls.append('pick')
+            board.mZombiesInWave[0, 0] = zombie.Football
+            board.mZombiesInWave[2, 0] = zombie.Normal
+            board.mZombiesInWave[2, 49] = zombie.Football
+            board.mZombiesInWave[3, 0] = zombie.Football
+            board.mZombiesInWave[99, 49] = zombie.Normal
+        board.PickZombieWaves = reroll
+        self.submit('snapshot')
+        self.run_tasks()
+        state = self.results()[0]['value']['state']['waves']
+        self.assertEqual(set(state), {'status'})
+        self.assertEqual(state['status']['current'], 0)
+        return {'levelId': state['status']['id']}
+
+    def test_wave_table_includes_unused_and_forced_types_and_stops_at_invalid(self):
+        args = self.wave_board()
+        self.dispatch('getZombieWaves', args)
+        self.run_tasks()
+        table = self.results()[0]['value']['state']['waves']['table']
+        self.assertEqual(table['levelId'], args['levelId'])
+        self.assertEqual(table['types'], ['Normal', 'Flag', 'Football'])
+        self.assertEqual(len(table['rows']), 100)
+        self.assertEqual(table['flagWaves'], [i in (3, 7) for i in range(100)])
+        self.assertEqual(table['rows'][0], [2, 0, 0])
+        self.assertEqual(table['rows'][1], [0, 0, 0])
+        self.assertEqual(table['rows'][-1], [0, 50, 0])
+        self.assertEqual(self.calls, [])
+
+    def test_wave_refill_keeps_pool_and_returns_new_counts_including_fixed_rows(self):
+        args = self.wave_board()
+        class FixedRows(dict):
+            ContainsKey = dict.__contains__
+        self.lawn.Creative = types.SimpleNamespace(CSMustHaveZombie=object)
+        fixed = FixedRows({0: [types.SimpleNamespace(Item1=self.lawn.ZombieType.Flag)]})
+        self.app.mCreativeLevel = types.SimpleNamespace(GetComponent={
+            object: lambda: types.SimpleNamespace(mZombiesInRow=fixed),
+        })
+        self.dispatch('refillZombieWaves', args)
+        self.assertEqual(self.calls, [])
+        self.run_tasks()
+        table = self.results()[0]['value']['state']['waves']['table']
+        self.assertEqual(table['rows'][0], [1, 1, 1])
+        self.assertEqual(self.calls, ['pick', 'preview'])
+        self.assertFalse(self.board.mCutScene.mPlacedZombies)
+        self.assertEqual(self.board.mZombieAllowed, [True, False, True])
+
+    def test_wave_refill_only_replaces_waves_after_the_current_wave_at_execution(self):
+        args = self.wave_board()
+        original = self.board.mZombiesInWave
+        before = original.copy()
+        self.dispatch('refillZombieWaves', args)
+        self.app.mGameScene = self.lawn.GameScenes.Playing
+        self.board.mCurrentWave = 3
+        self.board.mZombieCountDown = 120
+        self.board.mHugeWaveCountDown = 45
+        self.run_tasks()
+        waves = self.results()[0]['value']['state']['waves']
+        self.assertEqual(waves['status'], {'id': args['levelId'], 'current': 3})
+        self.assertIs(self.board.mZombiesInWave, original)
+        self.assertTrue(all(original[i, j] == before[i, j] for i in range(3) for j in range(50)))
+        self.assertEqual(waves['table']['rows'][0], [2, 0, 0])
+        self.assertEqual(waves['table']['rows'][2], [0, 0, 0])
+        self.assertEqual(waves['table']['rows'][3], [0, 0, 1])
+        self.assertEqual(waves['table']['rows'][-1], [1, 49, 0])
+        self.assertEqual(self.calls, ['pick'])
+        self.assertTrue(self.board.mCutScene.mPlacedZombies)
+        self.assertEqual((self.board.mZombieCountDown, self.board.mHugeWaveCountDown), (120, 45))
+
+    def test_battle_refill_before_first_spawn_and_after_last_spawn(self):
+        args = self.wave_board()
+        self.app.mGameScene = self.lawn.GameScenes.Playing
+        self.dispatch('refillZombieWaves', args)
+        self.run_tasks()
+        first = self.results()[0]['value']['state']['waves']['table']
+        self.assertEqual(first['rows'][0], [1, 0, 1])
+        self.assertEqual(first['rows'][-1], [1, 49, 0])
+        self.board.mCurrentWave = self.board.mNumWaves
+        self.dispatch('refillZombieWaves', args)
+        self.run_tasks()
+        self.assertEqual(self.results()[0]['value']['state']['waves']['table'], first)
+        self.assertEqual(self.calls, ['pick'])
+
+    def test_failed_battle_refill_leaves_original_table_and_wave_count_intact(self):
+        args = self.wave_board()
+        self.app.mGameScene = self.lawn.GameScenes.Playing
+        self.board.mCurrentWave = 3
+        original = self.board.mZombiesInWave
+        before = original.copy()
+
+        def fail():
+            self.board.mNumWaves = 10
+            self.board.mZombiesInWave[0, 0] = self.lawn.ZombieType.Flag
+            self.board.mZombiesInWave[3, 0] = self.lawn.ZombieType.Flag
+            raise RuntimeError('generation failed')
+
+        self.board.PickZombieWaves = fail
+        self.dispatch('refillZombieWaves', args)
+        self.run_tasks()
+        self.assertEqual(self.results()[0]['errortype'], 'RuntimeError')
+        self.assertIs(self.board.mZombiesInWave, original)
+        self.assertEqual(original, before)
+        self.assertEqual(self.board.mNumWaves, 100)
+
+    def test_wave_requests_reject_stale_round_or_missing_wave_list(self):
+        args = self.wave_board()
+        self.dispatch('refillZombieWaves', args)
+        self.board.mChallenge.mSurvivalStage += 1
+        self.run_tasks()
+        self.assertEqual(self.results()[0]['errortype'], 'WavesUnavailable')
+        for obj, name, value in (
+                (self.app, 'IsWhackAZombieLevel', lambda: True),
+                (self.app, 'IsScaryPotterLevel', lambda: True),
+                (self.app, 'mGameMode', self.lawn.GameMode.ChallengeIce),
+                (self.app, 'mGameScene', self.lawn.GameScenes.Menu),
+                (self.board, 'mNumWaves', 0), (self.app, 'mBoard', None)):
+            with self.subTest(field=name), patch.object(obj, name, value):
+                self.submit('snapshot')
+                self.dispatch('getZombieWaves', args)
+                self.dispatch('refillZombieWaves', args)
+                self.run_tasks()
+                snapshot, view, refill = self.results()
+                self.assertIsNone(snapshot['value']['state']['waves']['status'])
+                self.assertEqual(view['errortype'], 'WavesUnavailable')
+                self.assertEqual(refill['errortype'], 'WavesUnavailable')
+        self.assertEqual(self.calls, [])
 
     def terrain_board(self):
         # .NET enums stringify to their member names.
@@ -407,10 +580,7 @@ class GuiDispatcherTests(unittest.TestCase):
                 self.assertLessEqual(minimum, len(fields))
                 self.assertGreaterEqual(maximum, len(fields))
 
-    def test_update_hook_handles_paused_board_before_calling_original(self):
-        self.board.mManualPaused = True
-        self.board.mAccelerationNumerator = 0
-        self.dispatch('setSun', {'value': 456})
+    def update_hook(self):
         tree = ast.parse((ROOT / 'pgvztool/hook.py').read_text(encoding='utf-8'))
         hook = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
                     and node.name == 'SexyAppBase__DoUpdateFrames')
@@ -419,8 +589,36 @@ class GuiDispatcherTests(unittest.TestCase):
         namespace = {
             'gui_dispatcher': self.dispatcher, 'Sexy': types.SimpleNamespace(SexyAppBase=object),
             'speed_control': self.speed_control, 'sync_reg': self.registry,
+            'zombie_waves': self.waves,
         }
         exec(compile(ast.Module(body=[hook], type_ignores=[]), 'gui-action-hook', 'exec'), namespace)
+        return namespace['SexyAppBase__DoUpdateFrames']
+
+    def test_wave_hook_pushes_only_status_when_wave_or_scene_changes(self):
+        args = self.wave_board()
+        update = self.update_hook()
+        self.main_thread = True
+        try:
+            update(lambda app: setattr(app, 'mGameScene', self.lawn.GameScenes.Playing), self.app)
+            message, = self.registry.poll_updates('client-1', 0)
+            expected = {'id': args['levelId'], 'current': 0}
+            self.assertEqual(message['state']['waves'], {'status': expected})
+            update(lambda app: None, self.app)
+            self.assertEqual(self.registry.poll_updates('client-1', message['revision']), [])
+            update(lambda app: setattr(app.mBoard, 'mCurrentWave', 3), self.app)
+            message, = self.registry.poll_updates('client-1', message['revision'])
+            self.assertEqual(message['state']['waves'], {'status': dict(expected, current=3)})
+            update(lambda app: setattr(app.mBoard, 'mLevelComplete', True), self.app)
+            message, = self.registry.poll_updates('client-1', message['revision'])
+            self.assertEqual(message['state']['waves'], {'status': None})
+        finally:
+            self.main_thread = False
+
+    def test_update_hook_handles_paused_board_before_calling_original(self):
+        self.board.mManualPaused = True
+        self.board.mAccelerationNumerator = 0
+        self.dispatch('setSun', {'value': 456})
+        update = self.update_hook()
 
         def original(app):
             self.assertIs(app, self.app)
@@ -431,8 +629,8 @@ class GuiDispatcherTests(unittest.TestCase):
 
         self.main_thread = True
         try:
-            self.assertIs(namespace['SexyAppBase__DoUpdateFrames'](original, self.app), False)
-            self.assertIs(namespace['SexyAppBase__DoUpdateFrames'](original, self.app), False)
+            self.assertIs(update(original, self.app), False)
+            self.assertIs(update(original, self.app), False)
         finally:
             self.main_thread = False
         update, = json.loads(self.dispatcher.poll('client-1', revision=0))['updates']

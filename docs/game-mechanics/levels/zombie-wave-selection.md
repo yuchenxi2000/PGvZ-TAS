@@ -31,6 +31,29 @@
 `InitZombieWavesSurvivalComponent()`。自定义生存组件抽取的是候选列表的索引，不能
 把僵尸枚举编号直接当作索引传入。修改器不把这些流程冒充普通生存抽取流程。
 
+## 查看与重新填充出怪列表
+
+以下按 PGvZ 1.4.5 的 `Board`、`Challenge`、`CutScene` 和 `LawnApp` 核对。
+
+- `mZombiesInWave` 是 100×50 的二维数组。取前 `mNumWaves` 行，每行从第 0 格读到
+  `ZombieType.Invalid` 为止，满行则取全部 50 格。重填后结束标记后方可能留有旧值。
+- 列取 `mZombieAllowed` 中允许的种类和各波实际安排的种类的并集。这样既保留本轮数量全为
+  0 的允许种类，也能显示旗帜僵尸等由关卡直接写入的种类。
+- 创意关卡 `CSMustHaveZombie.mZombies` 已写入数组。`mZombiesInRow` 由
+  `SpawnZombieWave()` 在读取数组后额外生成，按零基波号另计一次。表格统计计划数量，
+  不预测雪橇小队因冰道不足而临时改刷普通僵尸等变化，也不统计墓碑冒出的僵尸。
+- 波次数大于零仍可能不使用这张表。例如锤僵尸关有独立的生成逻辑。判断依据见
+  [接管标准刷新的模式](zombie-spawning.md#7-关闭或接管标准刷新的模式)。
+  直接调用 `Challenge.UpdateZombieSpawning()` 查询会推进锤僵尸关的状态。
+- 原生 `PickZombieWaves()` 沿用允许种类和游戏当前的随机数，从第 0 行起生成整张表。
+  重填不会调用 `InitZombieWaves()`，因此不会重置 `mCurrentWave` 或倒计时。
+- 战斗中，`mCurrentWave` 表示已刷出的波数，也是下一波的零基行号。修改器让游戏在
+  出怪数组的副本上生成新表，恢复原数组和本轮总波数后，只将从 `mCurrentWave` 到
+  `mNumWaves - 1` 的完整行复制回原数组。当前波和之前各波的数量、顺序都保持不变。
+  原生生成失败时不写回。末波已刷出时直接返回，不消耗随机数。
+- 仅在 `LevelIntro` 清除街道预览僵尸并将 `mCutScene.mPlacedZombies` 置为 `false`，
+  由 `CutScene.Update()` 重新摆放。进入 `Playing` 后不再操作街道预览。
+
 ## 原实现失效的两个独立问题
 
 原 `SetZombies()` 把报纸二选一的 0/1 和勾选的僵尸编号放进同一个队列，再依赖

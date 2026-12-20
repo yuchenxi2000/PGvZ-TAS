@@ -1,9 +1,10 @@
 # 更新日志
 
-## [unreleased]
+## [1.20.0] - 2026-12-20
 
 ### 新增
 
+- 「出怪与布阵」新增出怪列表，可滚动查看各波僵尸数量及合计，战斗前可重填全部波次，战斗中仅重填后续波次。
 - 垃圾桶可用时，按 `K` 丢弃手中的卡片或手套抓起的植物，无需移动鼠标。空手或持有其他工具时按键无效。可在 [keybinds.txt](docs/mod/user-guide/keybinds.md) 中通过 `trashcan` 改键。
 
 ### 文档
@@ -652,7 +653,7 @@
 - 修复安卓部分区域无法自动收集、移除天尸诅咒不完整，以及过长命令结果挤出网页界面的问题。
 - 进入月夜无尽前检查屋顶无尽存档，避免未经提示直接覆盖。
 
-[unreleased]: https://github.com/yuchenxi2000/PGvZ-TAS/compare/v1.19.3...main
+[1.20.0]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.20.0
 [1.19.3]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.19.3
 [1.19.2]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.19.2
 [1.19.1]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.19.1

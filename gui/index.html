@@ -359,24 +359,26 @@
                 </el-tab-pane>
 
                 <el-tab-pane :label="t('tabs.lineup')" name="lineup">
-                    <el-form :disabled="!connected" @submit.prevent>
                     <section class="panel-grid two">
                         <el-card shadow="never" class="tool-card">
                             <template #header>{{ t('sections.zombieSpawn') }}</template>
-                            <el-checkbox-group v-model="selectedSetZbType" class="check-grid">
-                                <el-checkbox v-for="item in setZombieTypes" :key="item.value" :value="item.value">
-                                    {{ dataLabel(item) }}
-                                </el-checkbox>
-                            </el-checkbox-group>
-                            <div class="button-grid two">
-                                <el-button type="primary" @click="setZombies(true)">{{ t('actions.setNaturalSpawn') }}</el-button>
-                                <el-button type="warning" @click="setZombies(false)">{{ t('actions.setForcedSpawn') }}</el-button>
-                            </div>
+                            <el-form :disabled="!connected" @submit.prevent>
+                                <el-checkbox-group v-model="selectedSetZbType" class="check-grid">
+                                    <el-checkbox v-for="item in setZombieTypes" :key="item.value" :value="item.value">
+                                        {{ dataLabel(item) }}
+                                    </el-checkbox>
+                                </el-checkbox-group>
+                                <div class="button-grid two">
+                                    <el-button type="primary" @click="setZombies(true)">{{ t('actions.setNaturalSpawn') }}</el-button>
+                                    <el-button type="warning" @click="setZombies(false)">{{ t('actions.setForcedSpawn') }}</el-button>
+                                </div>
+                            </el-form>
+                            <el-button class="wave-actions" type="primary" plain @click="openWaves">{{ t('waves.view') }}</el-button>
                         </el-card>
 
                         <el-card shadow="never" class="tool-card">
                             <template #header>{{ t('sections.lineup') }}</template>
-                            <div class="form-stack">
+                            <el-form class="form-stack" :disabled="!connected" @submit.prevent>
                                 <el-radio-group v-model="selectedScene" @change="selectedLineUp = ''">
                                     <el-radio-button v-for="scene in scenes" :key="scene.value" :value="scene.value">
                                         {{ scene.label }}
@@ -390,10 +392,9 @@
                                     <el-button type="primary" @click="sendLineupCode">{{ t('actions.applyLineup') }}</el-button>
                                     <el-button @click="getLineupCode">{{ t('actions.getLineup') }}</el-button>
                                 </div>
-                            </div>
+                            </el-form>
                         </el-card>
                     </section>
-                    </el-form>
                 </el-tab-pane>
 
                 <el-tab-pane :label="t('tabs.terrain')" name="terrain">
@@ -473,6 +474,53 @@
                     </el-card>
                 </el-tab-pane>
             </el-tabs>
+
+            <el-dialog v-model="waves.open" class="wave-dialog" :title="t('waves.title')" width="min(1100px, 96vw)"
+                top="5vh" destroy-on-close @opened="scrollToCurrentWave">
+                <template #header="{ titleId, titleClass }">
+                    <div class="wave-heading">
+                        <span :id="titleId" :class="titleClass">{{ t('waves.title') }}</span>
+                        <div v-if="connected && waves.status" class="wave-summary">
+                            <strong>{{ t('waves.current') }} {{ waveTable ? waves.status.current + ' / ' + waveTable.rows.length : '—' }}</strong>
+                            <span v-if="waves.pending?.action === 'getZombieWaves'" role="status">{{ t('waves.loading') }}</span>
+                            <el-button type="primary" :disabled="!!waves.pending"
+                                :loading="waves.pending?.action === 'refillZombieWaves'" @click="requestWaves(true)">{{ t('waves.refill') }}</el-button>
+                        </div>
+                    </div>
+                </template>
+                <div v-if="!connected || !waves.status" role="status">{{ t(connected ? 'waves.unavailable' : 'messages.notConnected') }}</div>
+                <p v-if="waves.error" class="error-text" role="alert">{{ t(waves.error) }}</p>
+                <div v-if="waveTable" ref="waveScroll" class="wave-scroll" tabindex="0" role="region" :aria-label="t('waves.title')">
+                    <table class="wave-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ t('waves.wave') }}</th>
+                                <th v-for="column in waveTable.columns" :key="column.index" scope="col">{{ column.name }}</th>
+                                <th scope="col">{{ t('waves.total') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="(row, index) in waveTable.rows" :key="index"
+                                :class="{ past: index + 1 < waves.status.current, 'flag-wave': row.isFlag }"
+                                :aria-current="index + 1 === waves.status.current ? 'step' : null">
+                                <th scope="row">
+                                    <span v-if="row.isFlag" class="wave-flag" role="img"
+                                        :aria-label="t('waves.flag')" :title="t('waves.flag')">⚑</span>{{ index + 1 }}
+                                </th>
+                                <td v-for="(count, col) in row.counts" :key="col">{{ count || '' }}</td>
+                                <td>{{ row.total || '' }}</td>
+                            </tr>
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <th scope="row">{{ t('waves.total') }}</th>
+                                <td v-for="column in waveTable.columns" :key="column.index">{{ column.total || '' }}</td>
+                                <td>{{ waveTable.total || '' }}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </el-dialog>
 
             <el-card shadow="never" class="result-card">
                 <template #header>

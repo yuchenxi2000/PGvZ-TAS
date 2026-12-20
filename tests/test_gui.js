@@ -540,6 +540,140 @@ test('remote synchronization updates UI without echoing its changes', () => {
     assert.equal(http.sent.length, beforeDisable);
 });
 
+test('wave viewer opens without a level, supports battle rerolls and clears on exit', () => {
+    const gui = loadGui();
+    const { model } = gui;
+    model.openWaves();
+    gui.flush();
+    assert.equal(model.waves.open, true);
+    assert.equal(gui.http.sent.length, 0);
+    const http = gui.bootstrap({ waves: { status: null } });
+    const initial = http.sent.length;
+    model.waves.open = false;
+    gui.flush();
+    model.openWaves();
+    gui.flush();
+    assert.equal(model.waves.open, true);
+    assert.equal(model.waveTable.value, null);
+    model.requestWaves(true);
+    assert.equal(http.sent.length, initial);
+    const status = { id: 8, current: 0 };
+    const table = { levelId: 8, types: ['Normal', 'Flag'], rows: [[1, 0], [2, 1]], flagWaves: [false, true] };
+    const sync = (revision, waves) => ({ action: 'sync', revision, state: { waves } });
+    http.message(sync(2, { status }));
+    gui.flush();
+    assert.equal(http.sent.length, initial + 1);
+    const view = http.sent.at(-1);
+    assert.equal(view.name, 'getZombieWaves');
+    assert.deepEqual(view.args, { levelId: 8 });
+    http.message({ results: [{ ...view, ok: true, value: sync(3, { status, table }) }] });
+    assert.ok(model.waves.open);
+    assert.deepEqual(Array.from(model.waveTable.value.columns, column => column.name), ['Normal', 'Flag']);
+    model.setLanguage('zh');
+    assert.deepEqual(Array.from(model.waveTable.value.columns, column => column.name), ['普通僵尸', '旗帜僵尸']);
+    model.requestWaves(true);
+    const refill = http.sent.at(-1);
+    assert.equal(refill.name, 'refillZombieWaves');
+    assert.deepEqual(refill.args, { levelId: 8 });
+    const rerolled = { ...table, rows: [[2, 4], [3, 2]] };
+    http.message({ results: [{ ...refill, ok: true, value: sync(4, { status, table: rerolled }) }] });
+    assert.equal(model.waves.table.rows[0][0], 2);
+    assert.deepEqual(Array.from(model.waveTable.value.columns, column => column.name), ['旗帜僵尸', '普通僵尸']);
+    assert.deepEqual(Array.from(model.waveTable.value.rows[0].counts), [4, 2]);
+    assert.deepEqual(Array.from(model.waveTable.value.rows, row => row.isFlag), [false, true]);
+    assert.equal(model.waveTable.value.total, 11);
+    const playing = { ...status, current: 1 };
+    http.message(sync(5, { status: playing }));
+    assert.equal(model.waves.status.current, 1);
+    assert.equal(model.waves.table.rows.length, 2);
+    model.requestWaves(true);
+    const battleRefill = http.sent.at(-1);
+    assert.equal(http.sent.length, initial + 3);
+    assert.equal(battleRefill.name, 'refillZombieWaves');
+    const remaining = { ...table, rows: [[2, 4], [5, 0]] };
+    http.message({ results: [{ ...battleRefill, ok: true, value: sync(6, { status: playing, table: remaining }) }] });
+    assert.deepEqual(Array.from(model.waveTable.value.columns, column => column.name), ['普通僵尸', '旗帜僵尸']);
+    assert.deepEqual(Array.from(model.waveTable.value.rows[0].counts), [2, 4]);
+    assert.equal(model.waveTable.value.rows[1].total, 5);
+    assert.equal(model.waves.status.current, 1);
+    http.message(sync(7, { status: null }));
+    gui.flush();
+    assert.equal(model.waves.open, true);
+    assert.equal(model.waves.table, null);
+    model.requestWaves(true);
+    assert.equal(http.sent.length, initial + 3);
+
+    const next = { id: 9, current: 0 };
+    http.message(sync(8, { status: next }));
+    gui.flush();
+    const reload = http.sent.at(-1);
+    assert.equal(reload.name, 'getZombieWaves');
+    assert.deepEqual(reload.args, { levelId: 9 });
+    http.message({ results: [{ ...reload, ok: true, value: sync(9, {
+        status: next, table: { ...table, levelId: 9 },
+    }) }] });
+    gui.flush();
+    assert.equal(model.waves.open, true);
+    assert.equal(model.waves.table.levelId, 9);
+    assert.equal(http.sent.length, initial + 4);
+});
+
+test('wave totals include past waves and preserve the original order of tied and unused types', () => {
+    const gui = loadGui();
+    const table = {
+        levelId: 2, types: ['Normal', 'Flag', 'Pail', 'Football'],
+        flagWaves: [true, false, false],
+        rows: [[1, 0, 4, 0], [0, 0, 0, 0], [1, 2, 1, 0]],
+    };
+    gui.bootstrap({ waves: { status: { id: 2, current: 3 }, table } });
+    const { columns, rows, total } = gui.model.waveTable.value;
+    assert.deepEqual(Array.from(columns, column => column.name), ['Pail', 'Normal', 'Flag', 'Football']);
+    assert.deepEqual(Array.from(columns, column => column.total), [5, 2, 2, 0]);
+    assert.deepEqual(Array.from(rows, row => row.total), [5, 0, 4]);
+    assert.deepEqual(Array.from(rows, row => row.isFlag), [true, false, false]);
+    assert.deepEqual(Array.from(rows[2].counts), [1, 1, 2, 0]);
+    assert.equal(total, 9);
+    assert.deepEqual(table.rows[2], [1, 2, 1, 0]);
+});
+
+test('changing rounds clears the old table and a late automatic read respects manual close', () => {
+    const gui = loadGui();
+    const status = { id: 1, current: 10 };
+    const http = gui.bootstrap({ waves: { status } });
+    gui.model.openWaves();
+    gui.flush();
+    const view = http.sent.at(-1);
+    http.message({ results: [{ ...view, ok: true, value: {
+        action: 'sync', revision: 2, state: { waves: { status, table: { levelId: 1, types: [], rows: [] } } },
+    } }], updates: [{ action: 'sync', revision: 3,
+        state: { waves: { status: { id: 2, current: 0 } } } }] });
+    gui.flush();
+    assert.equal(gui.model.waves.open, true);
+    assert.equal(gui.model.waves.table, null);
+    assert.equal(gui.model.waves.status.id, 2);
+    http.message({ action: 'sync', revision: 4, state: { waves: { table: { levelId: 1, types: [], rows: [] } } } });
+    assert.equal(gui.model.waves.table, null);
+    assert.equal(gui.model.waves.status.id, 2);
+    const reload = http.sent.at(-1);
+    assert.deepEqual(reload.args, { levelId: 2 });
+    gui.model.waves.open = false;
+    gui.flush();
+    http.message({ results: [{ ...reload, ok: true, value: {
+        action: 'sync', revision: 5, state: { waves: {
+            status: { id: 2, current: 0 },
+            table: { levelId: 2, types: [], rows: [], flagWaves: [] },
+        } },
+    } }] });
+    gui.flush();
+    assert.equal(gui.model.waves.open, false);
+    const sent = http.sent.length;
+    http.message({ action: 'sync', revision: 6, state: { waves: { status: null } } });
+    gui.flush();
+    http.message({ action: 'sync', revision: 7, state: { waves: { status } } });
+    gui.flush();
+    assert.equal(http.sent.length, sent);
+});
+
 test('speed controls display actual custom ratios and preserve drafts during external updates', () => {
     const gui = loadGui();
     const model = gui.model;

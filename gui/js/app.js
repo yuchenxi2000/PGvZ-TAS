@@ -138,6 +138,27 @@ const app = createApp({
         const debug = PGvZDebug.create(setResult);
         const lineupCode = ref('');
         const selectedSetZbType = ref([]);
+        const waves = reactive({ status: null, table: null, open: false, pending: null, error: '' });
+        const waveScroll = ref(null);
+        const waveTable = computed(() => {
+            if (!waves.table) return null;
+            const { types, rows, flagWaves } = waves.table;
+            const columns = types.map((type, index) => {
+                const item = zombieTypes.find(zombie => zombie.value === type);
+                const total = rows.reduce((sum, counts) => sum + counts[index], 0);
+                return { index, name: item ? dataLabel(item) : type, total };
+            });
+            columns.sort((a, b) => b.total - a.total || a.index - b.index);
+            return {
+                columns,
+                rows: rows.map((counts, index) => ({
+                    isFlag: flagWaves[index],
+                    counts: columns.map(column => counts[column.index]),
+                    total: counts.reduce((sum, count) => sum + count, 0),
+                })),
+                total: columns.reduce((sum, column) => sum + column.total, 0),
+            };
+        });
         const selectedScene = ref('pool');
         const selectedLineUp = ref('');
         const easyPlaceMode = ref('plant');
@@ -175,6 +196,8 @@ const app = createApp({
         watch(() => connected.value, ready => {
             if (ready) return;
             terrain.reset();
+            waves.pending = null;
+            updateWaves({ status: null });
             for (const control of speedControls) {
                 control.current = null;
                 control.pending = null;
@@ -222,7 +245,56 @@ const app = createApp({
             if (!sendAction(control.action, args)) control.pending = null;
         }
 
+        function openWaves() {
+            waves.table = null;
+            waves.error = '';
+            waves.open = true;
+        }
+
+        // 打开弹窗、换关、换轮或重连时只读取新表，不重放重填动作。
+        watch(() => waves.open && connected.value && !waves.pending && !waves.table && !waves.error && waves.status?.id,
+            levelId => { if (levelId) requestWaves(); });
+
+        function updateWaves({ status = waves.status, table }) {
+            if (status?.id !== waves.status?.id || !status) {
+                waves.table = null;
+                waves.error = '';
+            }
+            waves.status = status;
+            // 轮询按字段合并版本，上一轮的表格可能与新一轮的状态分开送达。
+            if (status && table?.levelId === status.id) {
+                const restoring = waves.open && !waves.table;
+                waves.table = table;
+                waves.error = '';
+                if (restoring) nextTick(scrollToCurrentWave);
+            }
+        }
+
+        function requestWaves(refill = false) {
+            if (!connected.value || waves.pending || !waves.status) return;
+            const action = refill ? 'refillZombieWaves' : 'getZombieWaves';
+            waves.error = '';
+            const levelId = waves.status.id;
+            if (sendAction(action, { levelId })) {
+                waves.pending = { action, levelId };
+            }
+        }
+
+        function scrollToCurrentWave() {
+            const area = waveScroll.value;
+            const row = area?.querySelector('[aria-current="step"]');
+            if (row) area.scrollTop = row.offsetTop - (area.clientHeight - row.offsetHeight) / 2;
+        }
+
         function onActionResult(result) {
+            if (waves.pending && result.name === waves.pending.action) {
+                const pending = waves.pending;
+                waves.pending = null;
+                if (result.ok || pending.levelId !== waves.status?.id) return;
+                const key = result.errortype === 'WavesUnavailable' ? 'waves.unavailable' : null;
+                waves.error = key ?? 'waves.failed';
+                return key;
+            }
             if (result.name === 'playBackgroundMusic' && result.errortype === 'MusicUnavailable') {
                 return 'music.unavailable';
             }
@@ -347,6 +419,7 @@ const app = createApp({
         );
 
         function applySyncState(state) {
+            if (state.waves) updateWaves(state.waves);
             if (state.speed) {
                 for (const control of speedControls) {
                     if (Object.prototype.hasOwnProperty.call(state.speed, control.scope)) {
@@ -540,6 +613,12 @@ const app = createApp({
             getLineupCode,
             AddGridItem,
             setZombies,
+            waves,
+            waveScroll,
+            waveTable,
+            openWaves,
+            requestWaves,
+            scrollToCurrentWave,
             onSelectLineUp,
         };
     },
