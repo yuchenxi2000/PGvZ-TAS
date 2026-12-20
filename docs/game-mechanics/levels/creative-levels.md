@@ -156,6 +156,40 @@ CSVaseLevel      -> "Type": "VaseLevel"
 
 因此，自定义关卡不是一套独立的 `Board` 实现，而是对原有关卡流程的组合和覆盖。
 
+### 5.1 局内修改何时生效
+
+以下按 PGvZ 1.4.5 反编译源码核对。`LawnApp.mCreativeLevel` 是普通引用字段。
+替换它不会重新执行 `Board.InitLevel()`。原地修改组件时，生效时机同样取决于游戏何时再读该值。
+
+| 修改项 | 当前局的表现 |
+|---|---|
+| `CSLevelProperty.mEasyUpgrade` | 下次检查升级种植条件时读取。 |
+| `CSSpawnSkySun.mSpawnFromSky` | 下次 `Board.UpdateSunSpawning()` 就会检查。设为 `false` 会暂停倒计时，恢复后接着计时。 |
+| `CSSpawnSkySun.mMinTime` 等间隔参数 | 下次掉落阳光、设置新倒计时时才使用，不会缩短当前的 `mSunCountDown`。 |
+| `CSLevelProperty.mStartingSun` | 新局初始化时复制到 `Board.mSunMoney`。要改变当前余额，直接改后者。 |
+| `CSLevelProperty.mNumWaves` | `PickZombieWaves()` 生成波次时读取。已有的 `Board.mNumWaves` 和出怪表不会同步更新。生存模式换轮会重新生成波次。 |
+
+普通关卡中给该字段赋非空值，会使 `IsLevelUseJson()` 立即返回 `true`，但不会改变
+`mGameMode`。部分分支会直接解引用 `CSLevelProperty`，挂上缺少该组件的空对象可能导致空引用异常。
+
+### 5.2 何时重置
+
+`LawnApp.SetGameMode()` 从 `CreativeLevelManager` 取该模式已注册的对象，未注册则赋
+`null`。正常进关时两处持有同一个对象，`GetComponent<T>()` 也直接返回其中的组件。
+因此，只给 `app.mCreativeLevel` 换对象和直接改注册对象里的字段，结果不同。
+
+| 操作 | 对局内修改的影响 |
+|---|---|
+| 正常进关、局内重开、通过选关续玩 | `PreNewGame()` 在尝试读档或新建棋盘前调用 `SetGameMode()`。临时替换的引用被覆盖。同一关的注册对象若未重载，原地修改仍在。`RestoreGame()` 找到存档时也会重新绑定。 |
+| 退回主菜单、生存模式换轮 | `KillBoard()`、`ShowGameSelector()` 和 `InitSurvivalStage()` 本身都不清空该字段。 |
+| TAS 撤销或重做 | 直接调用 `Board.LoadGame()`，恢复存档中的阳光、波次等棋盘状态，不回滚组件或重新绑定引用。 |
+| 进入本地关卡页或点击 Reload | 重新解析 JSON 并替换注册对象。旧引用不会自动更新，下次进关才会绑定新对象。 |
+| 再次进入在线关卡 | 若预览的 `IsDataLoaded` 为真，直接复用注册对象。重新解析关卡数据时会创建新对象，即使命中磁盘缓存也一样。 |
+
+内存修改不会写回 JSON，也不会自动重算 `mCrc`。如果只想改一局，原地修改前应保存组件引用和原值，
+结束时还原。另需注意，修改器的 `CheatActions.SetGameMode()` 只写 `mGameMode`，不会触发
+游戏的 `LawnApp.SetGameMode()`。
+
 ## 6. 类型编号与坐标
 
 JSON 中的植物、僵尸、场景、子弹和音乐编号经过对应的 `*Convertor` 转换，不应直接假设它们

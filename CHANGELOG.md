@@ -8,6 +8,7 @@
 
 ### 文档
 
+- 补充[自定义关卡局内修改](docs/game-mechanics/levels/creative-levels.md#51-局内修改何时生效)，说明组件的读取时机，以及重开、换轮、TAS 读档和重载关卡对修改的影响。
 - 记录[其他隐藏界面与弹窗](docs/game-mechanics/other/hidden-interfaces.md)，列出独立 Limbo 挑战页的 6 项定义、旧版跳关弹窗、试玩演示和注册提示，并说明购买页与其他游戏推荐列表的实现现状。
 - 补充[成就系统与僵尸击杀统计](docs/game-mechanics/other/achievements.md)，列出 18 项成就的触发条件，说明 `giveAchievements` 对击杀计数的影响及成就无法解锁和正确显示的原因，并提供从调试页查看成就页的代码。
 - 记录 [GameSelector 隐藏的旧版选关界面](docs/game-mechanics/other/game-selector-legacy-pages.md)，提供从调试页查看小游戏、解谜、生存和额外关卡四个旧版界面的代码，另附用 `QuickPlayWidget` 预览冒险模式 50 关的示例，并注明缩略图背景会超出卡片边框。
