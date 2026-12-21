@@ -71,7 +71,49 @@ class CheatActions:
         if paused:
             music.GameMusicPause(True)
 
-    def _WinLevel(self, lawnApp: Lawn.LawnApp, board: Lawn.Board):
+    def _WinCornRoulette(self, lawnApp: Lawn.LawnApp, board: Lawn.Board, next_stage: bool):
+        if board.mLevelComplete or board.mBoardFadeOutCounter >= 0:
+            return
+        normal_mode = lawnApp.mGameMode == Lawn.GameMode.CornRoulette
+        if board.mNextSurvivalStageCounter > 0 and (next_stage or not normal_mode):
+            return
+        challenge = board.mChallenge
+        finish_match = normal_mode and (not next_stage or challenge.mChallengeScore >= 1)
+        if not finish_match and lawnApp.mGameScene == Lawn.GameScenes.LevelIntro:
+            # CornRouletteStart 在入场结束时才创建墓碑。
+            def after_intro():
+                while lawnApp.mBoard is board and lawnApp.mGameScene == Lawn.GameScenes.LevelIntro:
+                    yield
+                if lawnApp.mBoard is board and lawnApp.mGameScene == Lawn.GameScenes.Playing:
+                    self._WinCornRoulette(lawnApp, board, next_stage)
+            script_manager.RunInThread(after_intro)
+            return
+
+        challenge.CornRouletteCancelQueueCards()
+        # 只清理波次 0 的临时僵尸。清掉波次 1、2 的对局代表会使游戏立即判负。
+        for zombie in IterAliveZombies():
+            if zombie.mFromWave == 0:
+                zombie.DieNoLoot(False)
+        if finish_match:
+            # 补足两胜并保留败局数。淡出期间停止轮盘判定，避免再结算一次。
+            challenge.mChallengeState = Lawn.ChallengeState.Normal
+            challenge.mSurvivalStage += 2 - challenge.mChallengeScore
+            challenge.mChallengeScore = 2
+            board.mNextSurvivalStageCounter = 0
+            board.FadeOutLevel()
+            return
+
+        # 墓碑是对手的生命。由游戏结算本局，保存无尽记录并初始化下一局。
+        for item in IterAliveGridItems():
+            if item.mGridItemType == Lawn.GridItemType.Gravestone:
+                item.GridItemDie()
+
+    def _WinLevel(self, lawnApp: Lawn.LawnApp, board: Lawn.Board, next_stage: bool = False):
+        if lawnApp.IsCornRouletteLevel():
+            lawnApp.KillDialog(19)
+            board.mManualPaused = False
+            self._WinCornRoulette(lawnApp, board, next_stage)
+            return
         if lawnApp.mSeedChooserScreen is not None:
             # StartLevelIntro 不会清除旧的选卡标志，换轮前必须先结束选卡。
             board.mCutScene.EndSeedChooser()
@@ -111,7 +153,7 @@ class CheatActions:
         board = lawnApp.mBoard
         if board is None:
             return
-        self._WinLevel(lawnApp, board)
+        self._WinLevel(lawnApp, board, next_stage=True)
 
     def LoseLevel(self, zombietype: Lawn.ZombieType = Lawn.ZombieType.Normal):
         lawnApp = GetLawnApp()

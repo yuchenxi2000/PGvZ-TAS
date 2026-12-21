@@ -1,6 +1,29 @@
 # 玉米轮盘（CornRoulette）
 
-本文依据本地 `PGvZ-decompilation-1.4.3` 反编译源码静态核对，未在游戏中实测。
+本文的[过关与跳轮](#过关与跳轮)依据 PGvZ 1.4.5 反编译源码，其余部分记录 1.4.3 的行为，未在游戏中实测。
+
+## 过关与跳轮
+
+1.4.5 的 `Challenge.CornRouletteStart()` 在入场结束时创建玉米投手、两只代表对局双方的
+僵尸和首局的生命标记。`CornRouletteUpdate()` 每帧先检查第 0 列第 2 行的植物和
+`mFromWave` 分别为 1、2 的存活僵尸，缺少其中任何一个就调用 `ZombiesWon(null)`。
+这个检查在 `ChallengeState.Normal` 的提前返回之前，过关淡出期间也必须保留双方代表。
+吃脑子的僵尸和蹦极僵尸使用波次 0，可以单独清理。
+
+| 按钮 | 普通版 | 无尽版 |
+|---|---|---|
+| 直接过关 | 补足两胜，保留已有败局，直接淡出 | 赢下当前局并继续 |
+| 跳到下一轮 | 赢下当前局，第二胜时直接淡出 | 赢下当前局并继续 |
+
+需要继续时，修改器取消尚未生效的道具，清除墓碑并保留脑子。游戏在伤害结算结束后
+检测到墓碑为零，先调用 `Board.PuzzleSaveStreak()`，再将 `mSurvivalStage` 和
+`mChallengeScore` 各加一。无尽记录取递增前的 `mSurvivalStage + 1`，提前加局数会多记一局。
+游戏把状态切回 `Normal`，设置 `mNextSurvivalStageCounter = 500`。倒计时归零后，
+`Board.UpdateLevelEndSequence()` 在原场地调用 `CornRouletteRoundSetup()` 开始下一局。
+
+普通版直接结算整场时，修改器将状态切回 `Normal`，取消待执行的换局倒计时，再调用
+`Board.FadeOutLevel()`。这条路径跳过手动拾取关底奖励。无尽版调用该方法也会结束整场，
+因此换局时不能调用它。
 
 ## 入口与开放状态
 

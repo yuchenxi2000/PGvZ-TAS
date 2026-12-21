@@ -222,6 +222,29 @@ def _install_focus_audio_hooks():
 
 _focus_audio_hooks = _install_focus_audio_hooks()
 
+
+@LawnMod.MonoModUtils.HookTo(Sexy.TodLib.TodFoley.ApplyMusicVolume)
+def TodFoley__ApplyMusicVolume(orig, foley, instance):
+    sound = instance.mInstance
+    if sound.SoundId != Sexy.Resources.SOUND_WINMUSIC:
+        return orig(foley, instance)
+
+    # 原生增益为 0.65 × M × S²。固定用新档默认 S = 0.8 校准，让胜利音乐只跟随 M。
+    app = GetLawnApp()
+    sound.SetVolume(0.416 * app.mMusicVolume)
+    if sound.IsPlaying():
+        # SetVolume 只写缓存。播放中调节音乐滑块时，立即刷新此实例。
+        sound.SetMasterVolume(app.mSoundManager.GetMasterVolume())
+
+
+@LawnMod.MonoModUtils.HookTo(Sexy.XNASoundInstance.SetMasterVolume)
+def XNASoundInstance__SetMasterVolume(orig, sound, volume):
+    # 创建实例、调节音效和恢复焦点都会重设总音量。胜利音乐只继承静音。
+    if volume > 0 and sound.SoundId == Sexy.Resources.SOUND_WINMUSIC:
+        volume = 1.0
+    return orig(sound, volume)
+
+
 _MODIFIER_BUTTON_ID = 58080
 _GUI_OPEN_FAILED_DIALOG_ID = 901
 _modifier_buttons = ConditionalWeakTable[Lawn.GameSelector, Lawn.MainMenuButton]()

@@ -1,5 +1,12 @@
 # 更新日志
 
+## [1.20.1] - 2026-12-22
+
+### 修复
+
+- 修复「轮盘对决」及其无尽版使用「直接过关」或「跳到下一轮」时立即判负的问题。普通版可直接通关或赢下当前局，无尽版两个按钮都会赢下当前局并继续。
+- 修正原版游戏的[胜利音乐音量公式](docs/game-mechanics/levels/victory-music.md)。原公式重复乘以音效音量，导致调低音量后，过关淡出时的胜利音乐几乎听不见。现改为跟随音乐滑块，默认音量和静音行为保持不变。
+
 ## [1.20.0] - 2026-12-20
 
 ### 新增
@@ -653,6 +660,7 @@
 - 修复安卓部分区域无法自动收集、移除天尸诅咒不完整，以及过长命令结果挤出网页界面的问题。
 - 进入月夜无尽前检查屋顶无尽存档，避免未经提示直接覆盖。
 
+[1.20.1]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.20.1
 [1.20.0]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.20.0
 [1.19.3]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.19.3
 [1.19.2]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.19.2

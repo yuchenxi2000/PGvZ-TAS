@@ -2,6 +2,7 @@ import ast
 import pathlib
 import types
 import unittest
+from unittest.mock import Mock
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -88,9 +89,15 @@ class FakeApp:
         self.first_completion = False
         self.dialogs = []
         self.mBoard = FakeBoard(self, stage)
+        self.zombies = []
+        self.items = []
+        self.tasks = []
 
     def IsSurvivalMode(self):
-        return self.mode != 'izombie'
+        return self.mode != 'izombie' and not self.IsCornRouletteLevel()
+
+    def IsCornRouletteLevel(self):
+        return self.mode in ('roulette', 'roulette_endless')
 
     def IsSurvivalEndless(self, mode):
         return mode == 'endless'
@@ -127,14 +134,20 @@ def load_actions(app):
     # Load real domain methods without .NET imports or unrelated script registration.
     namespace = {
         'Lawn': types.SimpleNamespace(LawnApp=FakeApp, Board=FakeBoard,
+                                     GameMode=types.SimpleNamespace(CornRoulette='roulette'),
+                                     GameScenes=types.SimpleNamespace(LevelIntro='LevelIntro', Playing='Playing'),
+                                     ChallengeState=types.SimpleNamespace(Normal='Normal'),
+                                     GridItemType=types.SimpleNamespace(Gravestone='grave'),
                                      Creative=types.SimpleNamespace(CSSurvivalLevel=object)),
         'GetLawnApp': lambda: app,
-        'IterAliveZombies': lambda: [],
+        'IterAliveZombies': lambda: app.zombies,
+        'IterAliveGridItems': lambda: app.items,
+        'script_manager': types.SimpleNamespace(RunInThread=lambda func: app.tasks.append(func())),
     }
     source = ast.parse((ROOT / 'pgvztool/cheat_actions.py').read_text(encoding='utf-8'))
     cls = next(node for node in source.body if isinstance(node, ast.ClassDef) and node.name == 'CheatActions')
     cls.body = [node for node in cls.body if isinstance(node, ast.FunctionDef)
-                and node.name in ('__init__', '_WinLevel', 'WinLevel', 'NextStage')]
+                and node.name in ('__init__', '_WinLevel', '_WinCornRoulette', 'WinLevel', 'NextStage')]
     exec(compile(ast.Module(body=[cls], type_ignores=[]), 'cheat-actions', 'exec'), namespace)
     return namespace['CheatActions'](types.SimpleNamespace(wontLose=False))
 
@@ -195,6 +208,94 @@ class CheatCompletionTests(unittest.TestCase):
                 self.assertEqual(app.mBoard.mChallenge.mSurvivalStage, 0 if endless else 7)
                 self.assertEqual(app.mBoard.IsFinalSurvivalStage(), not endless)
                 self.assertFalse(app.mBoard.mCutScene.mSeedChoosing)
+
+    def roulette(self, mode='roulette', wins=0, losses=0):
+        app = FakeApp(mode=mode, stage=wins + losses)
+        board = app.mBoard
+        board.mManualPaused = True
+        board.mChallenge.mChallengeScore = wins
+        board.mChallenge.mChallengeState = 'CornRouletteTurnZombie'
+        board.mChallenge.CornRouletteCancelQueueCards = Mock()
+        app.zombies = [Mock(mFromWave=1), Mock(mFromWave=2)]
+        app.items = [Mock(mGridItemType=kind) for kind in ('grave', 'brain', 'grave')]
+        return app
+
+    def test_roulette_win_and_deciding_stage_finish_without_killing_either_side(self):
+        for action, wins in (('WinLevel', 0), ('WinLevel', 1), ('NextStage', 1)):
+            with self.subTest(action=action, wins=wins):
+                app = self.roulette(wins=wins, losses=1)
+                self.run_action(app, action)
+                board = app.mBoard
+                for zombie in app.zombies:
+                    zombie.DieNoLoot.assert_not_called()
+                self.assertEqual(board.mChallenge.mChallengeState, 'Normal')
+                self.assertEqual(board.mChallenge.mChallengeScore, 2)
+                self.assertEqual(board.mChallenge.mSurvivalStage, 3)
+                self.assertEqual(board.mNextSurvivalStageCounter, 0)
+                self.assertGreater(board.mBoardFadeOutCounter, 0)
+                self.assertEqual(app.dialogs, [19])
+
+    def test_roulette_nonfinal_win_leaves_scoring_and_streak_to_native_update(self):
+        for mode, action, wins in (('roulette', 'NextStage', 0),
+                                   ('roulette_endless', 'NextStage', 7),
+                                   ('roulette_endless', 'WinLevel', 7)):
+            with self.subTest(mode=mode, action=action):
+                app = self.roulette(mode, wins, losses=1)
+                self.run_action(app, action)
+                board = app.mBoard
+                for zombie in app.zombies:
+                    zombie.DieNoLoot.assert_not_called()
+                app.items[0].GridItemDie.assert_called_once_with()
+                app.items[1].GridItemDie.assert_not_called()
+                app.items[2].GridItemDie.assert_called_once_with()
+                board.mChallenge.CornRouletteCancelQueueCards.assert_called_once_with()
+                self.assertFalse(board.mManualPaused)
+                self.assertEqual(app.dialogs, [19])
+                self.assertNotEqual(board.mChallenge.mChallengeState, 'Normal')
+                self.assertEqual(board.mChallenge.mChallengeScore, wins)
+                self.assertEqual(board.mChallenge.mSurvivalStage, wins + 1)
+                self.assertEqual(board.mBoardFadeOutCounter, -1)
+                self.assertEqual(board.mNextSurvivalStageCounter, 0)
+
+    def test_roulette_next_stage_during_transition_does_not_count_again(self):
+        app = self.roulette(wins=1)
+        app.mBoard.mChallenge.mChallengeState = 'Normal'
+        app.mBoard.mNextSurvivalStageCounter = 200
+        self.run_action(app, 'NextStage')
+        self.assertEqual(app.mBoard.mChallenge.mChallengeScore, 1)
+        self.assertEqual(app.mBoard.mBoardFadeOutCounter, -1)
+        self.assertEqual(app.mBoard.mNextSurvivalStageCounter, 200)
+        self.run_action(app, 'WinLevel')
+        self.assertEqual(app.mBoard.mChallenge.mChallengeScore, 2)
+        self.assertEqual(app.mBoard.mNextSurvivalStageCounter, 0)
+        self.assertGreater(app.mBoard.mBoardFadeOutCounter, 0)
+
+    def test_roulette_during_damage_clears_only_temporary_zombies(self):
+        for action in ('WinLevel', 'NextStage'):
+            with self.subTest(action=action):
+                app = self.roulette()
+                app.mBoard.mChallenge.mChallengeState = 'CornRouletteScoreZombie'
+                app.zombies.append(Mock(mFromWave=0))
+                self.run_action(app, action)
+                app.zombies[2].DieNoLoot.assert_called_once_with(False)
+                for zombie in app.zombies[:2]:
+                    zombie.DieNoLoot.assert_not_called()
+
+    def test_roulette_intro_waits_for_graves_only_on_original_board(self):
+        for restarted in (False, True):
+            with self.subTest(restarted=restarted):
+                app = self.roulette('roulette_endless')
+                app.mGameScene = 'LevelIntro'
+                self.run_action(app, 'WinLevel')
+                task, = app.tasks
+                next(task)
+                app.items[0].GridItemDie.assert_not_called()
+                if restarted:
+                    app.mBoard = FakeBoard(app, 0)
+                app.mGameScene = 'Playing'
+                with self.assertRaises(StopIteration):
+                    next(task)
+                self.assertEqual(app.items[0].GridItemDie.call_count, 0 if restarted else 1)
 
     def test_no_board_actions_are_noops(self):
         for action in ('WinLevel', 'NextStage'):
