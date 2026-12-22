@@ -69,6 +69,7 @@ window.PGvZOptions = (() => {
                 'skillNoCooling',
                 'featureThreePeater',
                 'butterPult',
+                'cobPult',
                 'doubleGatlingpea',
                 'fullAreaGloomshroom',
                 'fullAreaUmbrella',

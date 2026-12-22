@@ -1251,6 +1251,48 @@ def Plant__UpdateShooting(orig, plant: Lawn.Plant):
             return
     orig(plant)
 
+# 玉米炮投手
+@LawnMod.MonoModUtils.HookTo(Lawn.Plant.Fire)
+def Plant__Fire(orig, plant: Lawn.Plant, theTargetZombie: Lawn.Zombie, theRow: int, thePlantWeapon: Lawn.PlantWeapon):
+    if plant.mSeedType == Lawn.SeedType.Kernelpult and cheat_option.cobPult:
+        plant.mApp.PlayFoley(Sexy.TodLib.FoleyType.Throw)
+        if thePlantWeapon == Lawn.PlantWeapon.Primary:
+            num = plant.mX + 19
+            num2 = plant.mY - 37
+        else:
+            num = plant.mX + 12
+            num2 = plant.mY - 56
+        if plant.mBoard.GetFlowerPotAt(plant.mPlantCol, plant.mRow) is not None:
+            num2 -= 5
+        projectile = plant.mBoard.AddProjectile(num, num2, plant.mRenderOrder + -1, theRow, Lawn.ProjectileType.Cobbig)
+        projectile.mDamageRangeFlags = plant.GetDamageRangeFlags(thePlantWeapon)
+        projectile.mFromPlant = plant.mSeedType
+        if theTargetZombie is not None:
+            zombieRect = theTargetZombie.GetZombieRect()
+            num5 = theTargetZombie.ZombieTargetLeadX(50) - num - 30
+            num6 = zombieRect.mY - num2
+            if theTargetZombie.mZombiePhase == Lawn.ZombiePhase.DolphinRiding:
+                num5 -= 60
+            if theTargetZombie.mZombieType == Lawn.ZombieType.Pogo and theTargetZombie.mHasObject:
+                num5 -= 60
+            if theTargetZombie.mZombiePhase == Lawn.ZombiePhase.SnorkelWalkingInPool:
+                num5 -= 40
+            if theTargetZombie.mZombieType == Lawn.ZombieType.Boss:
+                num6 = plant.mBoard.GridToPixelY(8, plant.mRow) - num2
+        else:
+            num5 = 700 - num
+            num6 = 0
+        if num5 < 40:
+            num5 = 40
+        projectile.mMotionType = Lawn.ProjectileMotion.Lobbed
+        num7 = 120
+        projectile.mVelX = num5 / num7
+        projectile.mVelY = 0
+        projectile.mVelZ = -7 + num6 / num7
+        projectile.mAccZ = 0.115
+    else:
+        orig(plant, theTargetZombie, theRow, thePlantWeapon)
+
 # 显示铲子。HasShovel 同时供按钮显示和铲子使用判断调用。
 @LawnMod.MonoModUtils.HookTo(Lawn.Board.HasShovel)
 def Board__HasShovel(orig, board: Lawn.Board):

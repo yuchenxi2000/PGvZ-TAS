@@ -88,6 +88,7 @@ class CheatOption(Serializable):
         self.conveyorNoCooling = False
         self.featureThreePeater = False
         self.butterPult = False
+        self.cobPult = False
         self.doubleGatlingpea = False
         self.fullAreaGloomshroom = False
         self.fullAreaUmbrella = False
