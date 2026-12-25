@@ -6,7 +6,7 @@ import runpy
 import tempfile
 import types
 import unittest
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, Mock, call, patch
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -140,7 +140,7 @@ class InGameMenuTests(unittest.TestCase):
                          **{name: False for name in self.pages.PLACER_FLAGS})
         self.placer.to_dict = lambda fields: {k: getattr(self.placer, k) for k in fields}
         self.speed = {'global': dict(numerator=1, denominator=1), 'board': None}
-        self.scope = dict(Lawn=lawn, Sexy=sexy, pages=self.pages, cheat_option=self.options,
+        self.scope = dict(Lawn=lawn, Sexy=sexy, pages=self.pages, cheat_option=self.options, sys=NS(platform='win32'),
                           weather=NS(enabled=False, rain=False, storm=False), placer=self.placer,
                           speed_control=NS(current=lambda: self.speed), zombie_waves=Mock(),
                           gui_dispatcher=self.dispatcher, sync_reg=self.sync,
@@ -148,7 +148,7 @@ class InGameMenuTests(unittest.TestCase):
         exec(compile(tree, 'ingame_ui.py', 'exec'), self.scope)
         self.scope['_checkbox_image'] = lambda source: NS(mWidth=38, mHeight=36, source=source)
         self.wm = NS(mFocusWidget=self.app, mWidth=1000, mHeight=600, mUpdateCnt=7,
-                     mKeyDown={17: False}, mIMEHandler=None)
+                     mKeyDown=[False] * 256, mIMEHandler=None)
         self.wm.SetFocus = lambda w: setattr(self.wm, 'mFocusWidget', w)
         self.dialog = Widget()
         self.dialog.mWidgetManager = self.wm
@@ -304,6 +304,63 @@ class InGameMenuTests(unittest.TestCase):
         self.entry.KeyDown(self.keys.Return)
         self.assertIs(self.wm.mFocusWidget, self.home)
         self.dispatcher.invoke_action.assert_not_called()
+
+    def test_clipboard_uses_bundled_sdl_and_releases_utf8_buffer(self):
+        system = self.scope['System']
+        system.AppContext = NS(BaseDirectory='game')
+        system.IO = NS(Path=NS(Combine=lambda base, name: base + '/' + name))
+        for platform, name in [('darwin', 'libSDL2.dylib'), ('win32', 'SDL2.dll')]:
+            self.scope['sys'].platform = platform
+            with self.subTest(platform=platform), patch('ctypes.CDLL') as load, patch('ctypes.string_at') as read:
+                lib = load.return_value
+                lib.SDL_SetClipboardText.return_value = 0
+                lib.SDL_GetClipboardText.return_value = 123
+                read.return_value = '向日葵'.encode()
+                self.scope['_clipboard']('向日葵')
+                load.assert_called_once_with('game/' + name)
+                lib.SDL_SetClipboardText.assert_called_once_with(read.return_value)
+                self.assertEqual(self.scope['_clipboard'](), '向日葵')
+                lib.SDL_free.assert_called_once_with(123)
+
+    def test_lineup_clipboard_buttons_and_invalid_paste(self):
+        self.go(7)
+        clip = self.scope['_clipboard'] = Mock()
+        code = self.home.data['pool'][0][0]
+        self.entry.set_text(code)
+        self.press('copy')
+        clip.assert_called_once_with(code)
+        clip.return_value = ' ab+/\r\ncd== '
+        self.press('paste')
+        self.assertEqual(self.home.drafts['code'], 'ab+/cd==')
+        for text in ('', '!', 'A' * 4097):
+            clip.return_value = text
+            self.press('paste')
+            self.assertTrue(self.home.status)
+            self.assertEqual(self.entry.text, 'ab+/cd==')
+        self.dispatcher.invoke_action.assert_not_called()
+
+    def test_lineup_shortcuts_and_character_suppression(self):
+        self.go(7)
+        # Command 和字母同帧按下时，WidgetManager 还没收到 Command。
+        self.scope['Keys'] = NS(LeftWindows=91, RightWindows=92)
+        for platform, modifier in [('darwin', 91), ('darwin', 92), ('darwin', 17), ('win32', 17)]:
+            with self.subTest(platform=platform, modifier=modifier):
+                self.scope['sys'].platform = platform
+                self.scope['Keyboard'] = NS(GetState=lambda: NS(IsKeyDown=lambda key: key == modifier))
+                clip = self.scope['_clipboard'] = Mock(return_value='QUJD')
+                self.entry.set_text('YWJj')
+                self.wm.mKeyDown[17] = modifier == 17
+                for letter in 'ACV':
+                    self.entry.KeyDown(ord(letter))
+                    self.entry.KeyChar(letter.lower())
+                self.wm.mKeyDown[17] = False
+                self.assertEqual(clip.call_args_list, [call('YWJj'), call()])
+                self.assertEqual(self.entry.text, 'QUJD')
+        self.scope['sys'].platform = 'win32'
+        self.wm.mKeyDown[91] = True
+        self.entry.KeyDown(ord('V'))
+        self.entry.KeyChar('v')
+        self.assertEqual(self.entry.text, 'QUJDv')
 
     def test_resources_explicit_apply_and_limits(self):
         self.entry.set_text('1')

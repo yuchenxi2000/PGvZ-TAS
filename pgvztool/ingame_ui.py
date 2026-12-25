@@ -1,4 +1,6 @@
 """游戏内分页修改器。所有控件事件和动作均在游戏主线程处理。"""
+import sys
+
 import Lawn
 import Sexy
 import System
@@ -11,6 +13,11 @@ from .speed import speed_control
 from .sync import sync_reg
 from .zombie_waves import zombie_waves
 
+if sys.platform == 'darwin':
+    import clr
+    clr.AddReference('MonoGame.Framework')
+    from Microsoft.Xna.Framework.Input import Keyboard, Keys
+
 
 _memory = None
 _PREV, _NEXT = 900, 901
@@ -20,7 +27,8 @@ _LIST_SIZE = 15
 def _clipboard(text=None):
     """只在用户主动复制或粘贴时访问 PC 客户端随附的 SDL2。"""
     import ctypes
-    lib = ctypes.CDLL(str(System.IO.Path.Combine(System.AppContext.BaseDirectory, 'SDL2.dll')))
+    name = 'libSDL2.dylib' if sys.platform == 'darwin' else 'SDL2.dll'
+    lib = ctypes.CDLL(str(System.IO.Path.Combine(System.AppContext.BaseDirectory, name)))
     if text is not None:
         lib.SDL_SetClipboardText.argtypes = [ctypes.c_char_p]
         if lib.SDL_SetClipboardText(text.encode('utf-8')) != 0:
@@ -31,7 +39,7 @@ def _clipboard(text=None):
     lib.SDL_free.restype = None
     ptr = lib.SDL_GetClipboardText()
     if not ptr:
-        return ''
+        raise RuntimeError('SDL_GetClipboardText failed')
     try:
         return ctypes.string_at(ptr).decode('utf-8')
     finally:
@@ -111,18 +119,27 @@ class TextInput(Sexy.IMECompatibleWidget):
         else:
             allowed, limit = '0123456789', 10
         if not text or any(ord(c) < 32 or (allowed and c not in allowed) for c in text):
-            return
+            return False
         if len(text) + (0 if self.selected else len(self.text)) > limit:
-            return
+            return False
         if self.selected:
             self.set_text(text)
         else:
             self.text = self.text[:self.cursor] + text + self.text[self.cursor:]
             self.cursor += len(text)
             self.changed()
+        return True
+
+    def _shortcut_down(self):
+        down = self.mWidgetManager.mKeyDown
+        if down[17] or sys.platform != 'darwin':
+            return down[17]
+        # 同帧按下时，游戏会先派发 A/C/V，再派发左右 Command。
+        state = Keyboard.GetState()
+        return state.IsKeyDown(Keys.LeftWindows) or state.IsKeyDown(Keys.RightWindows)
 
     def KeyChar(self, char):
-        if not self.mWidgetManager.mKeyDown[17]:
+        if not self._shortcut_down():
             self.insert(str(char))
 
     def KeyDown(self, key):
@@ -131,7 +148,7 @@ class TextInput(Sexy.IMECompatibleWidget):
             self.mWidgetManager.SetFocus(self.mParent)
             if key == keys.Escape and self.key == 'search':
                 self.owner.close_popup()
-        elif self.mWidgetManager.mKeyDown[17] and int(key) in (65, 67, 86):
+        elif int(key) in (65, 67, 86) and self._shortcut_down():
             if int(key) == 65:
                 self.selected = bool(self.text)
             else:
@@ -624,8 +641,10 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
                 if entry.text:
                     _clipboard(entry.text)
                     self.status = self.tr('已复制', 'Copied')
-            else:
-                entry.insert(_clipboard())
+                else:
+                    self.status = self.tr('没有可复制的文本', 'Nothing to copy')
+            elif not entry.insert(_clipboard()):
+                self.status = self.tr('剪贴板内容为空、格式不符或过长', 'Empty, invalid or too long')
         except Exception:
             self.status = self.tr('剪贴板不可用', 'Clipboard unavailable')
 
