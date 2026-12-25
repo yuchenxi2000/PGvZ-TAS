@@ -8,7 +8,7 @@ import sys
 import threading
 import types
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -827,7 +827,7 @@ class GuiDispatcherTests(unittest.TestCase):
             self.run_tasks()
             self.assertTrue(self.results('mobile')[0]['value']['state']['cheat']['noCooldown'])
 
-    def prepare_easter_egg_options(self):
+    def prepare_cheat_options(self):
         tree = ast.parse((ROOT / 'pgvztool/cheat.py').read_text(encoding='utf-8'))
         names = {'_get_easter_egg_mode', '_set_easter_egg_mode', '_apply_easter_egg_mode',
                  'RestoreNormalMowerAnimation', 'CheatOption', 'GetEasterEggModes', 'ApplyEasterEggModesToBoard'}
@@ -837,6 +837,9 @@ class GuiDispatcherTests(unittest.TestCase):
         exec(compile(ast.Module(body=nodes, type_ignores=[]), 'cheat-options', 'exec'), self.option_namespace)
         self.registry.register('cheat', self.option_namespace['cheat_option'])
         self.app.mEasyPlantingCheat = False
+        self.native_cooldown = Mock()
+        self.native_cooldown.GetValue.return_value = False
+        self.option_namespace['_no_cooldown_planting'] = self.native_cooldown
         self.app.mMuteSoundsForCutscene = False
         self.board.mApp = self.app
         self.board.mLawnMowers = []
@@ -864,8 +867,43 @@ class GuiDispatcherTests(unittest.TestCase):
             setattr(self.board, 'Set' + mode, native_setter(mode))
         return modes
 
+    def test_no_cooldown_refreshes_packets_and_keeps_free_plant_independent(self):
+        self.prepare_cheat_options()
+        self.board.mSeedBank = Mock()
+        self.board.mSeedBank.RefreshAllPackets.side_effect = lambda: self.calls.append('refresh')
+
+        def set_native(target, value):
+            self.assertTrue(self.main_thread)
+            self.assertIsNone(target)
+            self.calls.append(value)
+            self.native_cooldown.GetValue.return_value = value
+
+        self.native_cooldown.SetValue.side_effect = set_native
+        for cooldown, free in ((True, False), (True, True), (False, True), (False, False)):
+            self.submit('apply', state={'cheat': {'noCooldown': cooldown, 'freePlant': free}})
+            self.run_tasks()
+            self.assertEqual(self.results()[0]['value']['state']['cheat'],
+                             {'noCooldown': cooldown, 'freePlant': free})
+            self.assertFalse(self.app.mEasyPlantingCheat)
+        self.assertEqual(self.calls, ['refresh', True, 'refresh', True, False, False])
+
+    def test_no_cooldown_without_seed_bank_and_native_readback(self):
+        self.prepare_cheat_options()
+        self.board.mSeedBank = None
+        self.app.mEasyPlantingCheat = True
+        self.submit('apply', state={'cheat': {'noCooldown': True}})
+        self.run_tasks()
+        self.native_cooldown.SetValue.assert_called_once_with(None, True)
+        self.assertFalse(self.results()[0]['value']['state']['cheat']['noCooldown'])
+        self.board = self.app.mBoard = None
+        self.native_cooldown.GetValue.return_value = True
+        self.submit('apply', state={'cheat': {'noCooldown': True}})
+        self.run_tasks()
+        self.assertTrue(self.results()[0]['value']['state']['cheat']['noCooldown'])
+        self.assertTrue(self.app.mEasyPlantingCheat)
+
     def test_easter_egg_options_read_native_modes_and_restore_mower_animation(self):
-        modes = self.prepare_easter_egg_options()
+        modes = self.prepare_cheat_options()
         keys = self.option_namespace['EASTER_EGG_MODES']
         self.app.mBoard = None
         self.submit('apply', state={'cheat': {'danceMode': True}})
@@ -899,7 +937,7 @@ class GuiDispatcherTests(unittest.TestCase):
         self.assertEqual(self.calls[len(modes):], [('SetSuperMowerMode', False), (1, 'anim_normal')])
 
     def test_easter_egg_hooks_preserve_option_state_on_load_and_push_keyboard_changes(self):
-        self.prepare_easter_egg_options()
+        self.prepare_cheat_options()
         tree = ast.parse((ROOT / 'pgvztool/hook.py').read_text(encoding='utf-8'))
         names = {'_sync_easter_eggs_after_key', 'Board__DoTypingCheck', 'GameSelector__KeyDown', 'Board__LoadGame'}
         nodes = [node for node in tree.body if getattr(node, 'name', None) in names]

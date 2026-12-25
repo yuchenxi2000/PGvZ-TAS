@@ -32,6 +32,14 @@ SDL 文本输入/输入法
 
 安卓后端不会执行桌面 SDL 的开关操作。安卓软键盘仍走平台文本输入，外接物理键盘能否产生 `KeyDown` 由系统和 MonoGame 后端决定。
 
+## 修改器输入框
+
+PC 版 1.4.5 实测，IronPython 为原生 `Sexy.EditListener` 生成接口实现时在 `NewTypeMaker.StoreOverriddenMethod` 抛出索引越界异常。`pgvztool/ingame_ui.py` 中的 `TextInput` 直接继承 `Sexy.IMECompatibleWidget`，通过 `GotFocus()` 和 `LostFocus()` 维护 `WidgetManager.mIMEHotWidget`。热区使用控件的绝对逻辑坐标。安卓软键盘尚未实机验证。
+
+`KeyChar()` 按字段接收字符。资源和坐标限制为十位以内的整数，速度还接受小数点和斜杠，布阵码只允许 Base64 字符，搜索可输入中英文。`KeyDown()` 处理光标、删除、全选和结束编辑。左右 Ctrl 由 `WidgetManager` 合并到 `mKeyDown[17]`。PC 端只在按下复制或粘贴时调用游戏随附的 SDL2 剪贴板接口。回车、Tab 或 Esc 结束编辑，不提交数值。
+
+PC 的 `Sexy.Main.HandleInput()` 在 Delete 松开时先发 `KeyUp()`，随即调用 `WidgetManager.BackButtonPress()`。输入框记录松键时的更新帧号，`ZBCheatDialog.BackButtonPress()` 钩子在同一帧消费这次返回，避免删字时最小化。普通返回先收起下拉列表或结束编辑，其余情况交给游戏原逻辑。
+
 ## 兼容边界
 
 - 常用 ASCII 键位使用物理映射，不受中英文输入法影响。

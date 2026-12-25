@@ -1,10 +1,31 @@
 # 内置作弊菜单
 
-依据本地 `PGvZ-decompilation-1.4.3` 静态核对。本文以 `ZBCheatDialog` 构造函数实际加入面板的控件为范围。
+悬浮窗、控件事件与无冷却种植依据本地 PGvZ 1.4.5 源码和 PC 实测核对，其余作弊功能的说明依据 1.4.3。
 
-本文记录游戏原生行为。加载 PGvZ-TAS 后，其中三个复选框接入同一套修改器状态，见[内置作弊菜单同步](../../mod/internals/cheat-gui-protocol.md#内置作弊菜单同步)。
+本文记录游戏原生行为。加载 PGvZ-TAS 后，悬浮 `+` 直接展开修改器面板，原版菜单入口和高度调整按钮不再显示。见[游戏内修改器与网页同步](../../mod/internals/cheat-gui-protocol.md#游戏内修改器与网页同步)。
 
 选项里的作弊菜单开关由 `NewOptionsDialog.CheckboxChecked(12)` 处理。打开时创建 `ZBCheatDialog`，初始缩成屏幕左侧的悬浮 `+`；点击可展开，拖动可挪位置。展开后底部的 `+`、`−` 每次调整面板高度 100，最小化按钮将面板缩回悬浮 `+`。在选项里关闭菜单会移除并释放面板，已生效的钩子、设置与全局速度仍保留。
+
+## 悬浮窗与控件事件
+
+`NewOptionsDialog.CheckboxChecked(12)` 将菜单设为 290 × 450，加入 `WidgetManager` 并置顶，再调用 `ButtonDepress(1000)` 缩成 45 × 50，最后存入 `LawnApp.mCheatHoverDialog`。取消勾选时依次调用 `RemoveWidget()` 和 `Dispose()`，没有清空该字段。只检查引用是否为空无法判断菜单是否仍在使用。
+
+悬浮 `+` 由 `ZBCheatDialog.Draw()` 直接绘制。按下时 `MouseDown()` 记录原矩形，拖出该范围时 `MouseDrag()` 清除记录。松手时 `MouseUp()` 检查拖动状态和矩形记录，满足条件才恢复窗口大小并重新挂上 `mScroll` 和底部按钮。底部的 `+` 和 `−` 才是独立按钮，编号 1001 和 1002。放大草坪时，`Update()` 负责隐藏整个窗口。
+
+展开后应抓住顶部的骷髅图案拖动。`LawnDialog.MouseDown()` 只在顶部居中的 `IMAGE_DIALOG_HEADER` 矩形内启动拖动。PC 经典布局实测该区域高 51 个逻辑像素，按住下方的标题文字无法拖动。
+
+`Sexy.ScrollWidget` 只接收一个内容控件，原菜单用纵向 `Lawn.StackPanel` 作为 `mPanel`。切换整页时要先移除旧内容，再添加新内容。原地调整行数时，`StackPanel.RefreshSize()` 计算非空面板的宽高，`Resize()` 排列子控件，`ScrollWidget.ClientSizeChanged()` 更新滚动范围。
+
+滚动容器会先把按下事件交给子控件，等移动超过滚动阈值后才取消点击。两种控件的响应时机不同。
+
+- `Sexy.Checkbox.MouseDown()` 立即翻转状态并通知 `CheckboxChecked()`。从勾选框上开始滑动也可能触发开关。回填状态用 `SetChecked(value, false)` 可跳过通知。
+- `Lawn.ToggleButton` 沿用 `Sexy.ButtonWidget` 的松手确认逻辑，滚动取消点击后不会触发 `ButtonDepress()`。它需要监听者调用 `SetToggled()` 更新显示。`MakeNewButton()` 默认还将选中图用于悬停和按下，使用勾选图标时要区分悬停和真实选中状态。
+
+## 展开修改器时的战斗暂停
+
+PGvZ 1.4.5 的空格键和战斗暂停按钮切换 `Board.mManualPaused`。`Board.Update()` 在该标记生效时仍更新光标和收取中的掉落物，随后在推进关卡逻辑前返回。原生弹窗使用另一套状态，`Board.Pause(bool)` 控制 `mPaused`，还会处理音效和音乐。
+
+`LawnApp.MakeNewBoard()` 将关卡控件置于底层，战斗可能先于悬浮窗更新。PGvZ-TAS 在 `ZBCheatDialog.MouseUp()` 挂好展开控件后和 `ButtonDepress(1000)` 移除控件后立即同步暂停。面板只记录自己暂停的 Board 的弱引用，收起或从控件管理器移除时仅解除同一关卡的这次暂停。展开期间继续检查场景，避免把暂停带进结算或生存换轮。
 
 ## 自动收集资源
 
@@ -20,9 +41,9 @@
 
 勾选状态切换的是 `EnableNoCoolDownPlanting`，但菜单每次新建时用 `mApp.mEasyPlantingCheat` 初始化这个复选框。重新创建菜单后，勾选显示可能与实际钩子状态不同。
 
-PGvZ-TAS 的同名选项 `CheatOption.noCooldown` 直接读写 `mEasyPlantingCheat`。原生 `SeedPacket.MouseDown()` 和 `CanPickUp()` 据此跳过卡片激活、阳光和升级前置检查，点击卡片时也会跳过辣椒封印检查。普通卡槽放置和“我是僵尸”放置流程会跳过扣费。`Board.CanPlantAt()` 会放宽空格的升级植物限制，玉米炮仍须通过两格位置检查。
+游戏内修改器与网页的 `CheatOption.noCooldown` 共用原生 `EnableNoCoolDownPlanting` 属性。关闭后，已激活的卡片仍可用，下一次使用后恢复正常冷却。`CheatOption.freePlant` 通过 `Plant.GetCost()` 和 `Board.GetCurrentPlantCost()` 独立将费用设为零。
 
-两个开关打开时，普通卡片都可以跳过等待，实际卡片状态不同。内置菜单开启时会将已经在冷却的卡片刷新为可用，关掉开关后这些卡片仍可用。PGvZ-TAS 只绕过检查，原生更新仍会推进冷却。若在冷却尚未结束时关掉 PGvZ-TAS 开关，卡片会继续等待剩余时间。想保留原生扣费和升级限制，同时实际刷新卡片，可使用内置开关。
+这两个开关都不改写游戏调试字段 `mEasyPlantingCheat`。该字段会让 `SeedPacket.MouseDown()` 和 `CanPickUp()` 跳过卡片激活、阳光和升级前置检查，点击卡片时也会跳过辣椒封印检查。普通卡槽放置和“我是僵尸”放置流程会跳过扣费。`Board.CanPlantAt()` 会放宽空格的升级植物限制，玉米炮仍须通过两格位置检查。
 
 ## 房主无敌
 

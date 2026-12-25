@@ -1,6 +1,9 @@
-"""Speed labels and checkbox synchronization in the built-in cheat menu."""
+"""In-game menu hooks, page controls and shared mod state."""
 import ast
 import pathlib
+import re
+import runpy
+import tempfile
 import types
 import unittest
 from unittest.mock import MagicMock, Mock
@@ -11,81 +14,397 @@ NS = types.SimpleNamespace
 
 
 class BuiltinCheatMenuTests(unittest.TestCase):
-    def test_builtin_menu_speed_and_checkbox_sync_with_stash_font_methods(self):
+    def setUp(self):
         tree = ast.parse((ROOT / 'pgvztool/hook.py').read_text(encoding='utf-8'))
         install = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
                        and node.name == '_install_builtin_cheat_menu_hooks')
-        registration = next(node for node in tree.body if isinstance(node, ast.Assign)
-                            and isinstance(node.targets[0], ast.Name)
-                            and node.targets[0].id == '_builtin_cheat_hooks')
         menu_type = Mock()
         menu_type.GetField.side_effect = lambda name: NS(GetValue=lambda menu: getattr(menu, name))
-        speed_format = Mock(side_effect=['1', '5', '0.25', '0.3333333333333333', '0.2'])
-        menu_type.GetMethod.side_effect = lambda name: (
-            NS(Invoke=speed_format) if name == 'GetGameSpeedString' else Mock()
-        )
-        checkbox_type = Mock()
-        set_checked = Mock(side_effect=lambda widget, args: setattr(widget, 'mChecked', args[0]))
-        checkbox_type.GetField.side_effect = lambda name: NS(GetValue=lambda widget: getattr(widget, name))
-        checkbox_type.GetMethod.return_value = NS(Invoke=set_checked)
-        assembly = NS(GetType=lambda name, *_: menu_type if name == 'Lawn.ZBCheatDialog' else checkbox_type)
-        label_type = object()
-        clr = NS(GetClrType=lambda _: NS(Assembly=assembly), Reference={label_type: NS})
+        assembly = Mock()
+        assembly.GetType.return_value = menu_type
         system = MagicMock()
-        system.Object.ReferenceEquals.side_effect = lambda left, right: left is right
-        system.WeakReference.side_effect = lambda menu: NS(Target=menu)
-        system.Array[system.Object].side_effect = lambda values: values
-        globals_ = NS(gFastMo=False, gSlowMo=False, gFastSlowMoNum=0)
-        options = NS(autoCollect=True)
-        sync_reg = Mock()
-        log = Mock()
+        self.log = Mock()
+        self.create = Mock()
+        self.homes = {}
+        table = NS(TryGetValue=lambda menu: (menu in self.homes, self.homes.get(menu)),
+                   Add=self.homes.__setitem__, Remove=lambda menu: self.homes.pop(menu, None))
         namespace = {
-            'Lawn': NS(LawnApp=object, Label=label_type),
-            'Sexy': NS(GlobalStaticVars=globals_, Debug=NS(Log=log), DebugType=NS(Error='error')),
-            'clr': clr, 'System': system, 'MonoMod': MagicMock(), 'ILHook': Mock(),
-            '_BUILTIN_CHEAT_FIELDS': {5: 'autoCollect'}, 'cheat_option': options, 'sync_reg': sync_reg,
+            'Lawn': NS(LawnApp=object, LawnDialog=object),
+            'ConditionalWeakTable': {(object, system.Object): lambda: table},
+            'Sexy': NS(Debug=NS(Log=self.log), DebugType=NS(Error='error')),
+            'clr': NS(GetClrType=lambda _: NS(Assembly=assembly)), 'System': system,
+            'MonoMod': MagicMock(), 'ILHook': Mock(), 'InGameMenu': self.create,
         }
-        exec(compile(ast.Module(body=[install, registration], type_ignores=[]), 'built-in-cheat-menu', 'exec'), namespace)
-        self.assertEqual(len(namespace['_builtin_cheat_hooks']), 3)
-        refresh_menu = system.Action[system.Object].call_args.args[0]
-        click_checkbox = system.Func[system.Int32, system.Boolean, system.Boolean].call_args.args[0]
+        exec(compile(ast.Module(body=[install], type_ignores=[]), 'built-in-cheat-menu', 'exec'), namespace)
+        namespace[install.name]()
+        self.refresh = system.Action[system.Object].call_args.args[0]
+        self.menu = Widget()
+        self.menu.mScroll = Widget()
+        self.menu.ButtonDepress = Mock(side_effect=self.minimize)
+        self.menu_type = menu_type
 
-        label = NS(mText='', mWidth=24, mFont=NS(StringWidth=len))
-        checkbox = NS(mId=5, mChecked=False)
-        checkbox_type.IsInstanceOfType.side_effect = lambda widget: widget is checkbox
+    def minimize(self, button_id):
+        self.assertEqual(button_id, 1000)
+        self.menu.RemoveWidget(self.menu.mScroll)
+        self.refresh(self.menu)
 
-        def try_get_label(reference):
-            reference.Value = label
-            return True
+    def test_only_new_panel_is_refreshed(self):
+        self.menu_type.GetField.assert_called_once_with('mScroll')
+        self.assertEqual([call.args[0] for call in self.menu_type.GetMethod.call_args_list],
+                         ['Update', 'MouseUp', 'ButtonDepress', 'BackButtonPress'])
+        self.refresh(self.menu)
+        self.create.assert_not_called()
+        self.menu.AddWidget(self.menu.mScroll)
+        self.refresh(self.menu)
+        self.refresh(self.menu)
+        self.create.assert_called_once_with(self.menu, self.menu.mScroll)
+        self.assertEqual(self.create.return_value.refresh.call_count, 2)
+        self.log.assert_not_called()
 
-        menu = NS(mGameSpeedLabel=NS(TryGetTarget=try_get_label),
-                  mPanel=NS(mWidgets=[NS(mWidgets=[checkbox])]))
-        refresh_menu(menu)
-        self.assertEqual(label.mText, '速度控制 当前:1x')
-        set_checked.assert_called_once_with(checkbox, [True, False])
-        globals_.gFastMo = True
-        globals_.gFastSlowMoNum = 5
-        refresh_menu(menu)
-        self.assertEqual(label.mText, '速度控制 当前:5x')
-        refresh_menu(menu)
-        self.assertEqual(speed_format.call_count, 2)
-        globals_.gFastMo, globals_.gSlowMo, globals_.gFastSlowMoNum = False, True, 4
-        refresh_menu(menu)
-        self.assertEqual(label.mText, '速度控制 当前:0.25x')
-        globals_.gFastSlowMoNum = 3
-        refresh_menu(menu)
-        self.assertEqual(label.mText, '速度控制 当前:1/3x')
-        log.assert_not_called()
+    def test_failure_minimizes_and_retries_only_on_reopen(self):
+        self.create.side_effect = [RuntimeError('cannot create'), Mock(), Mock()]
+        for attempt in (1, 2):
+            self.menu.AddWidget(self.menu.mScroll)
+            self.refresh(self.menu)
+            if attempt == 2:
+                home = self.homes[self.menu]
+                home.refresh.side_effect = RuntimeError('cannot refresh')
+                self.refresh(self.menu)
+                home.detach.assert_called_once_with(self.menu)
+            self.assertNotIn(self.menu, self.homes)
+            self.assertIsNone(self.menu.mScroll.mParent)
+            self.refresh(self.menu)
+            self.assertEqual(self.create.call_count, attempt)
+            self.assertEqual(self.log.call_count, attempt)
+        self.menu.AddWidget(self.menu.mScroll)
+        self.refresh(self.menu)
+        self.homes[self.menu].refresh.assert_called_once_with(self.menu)
+        self.assertEqual(self.menu.ButtonDepress.call_count, 2)
 
-        label.mFont.StringWidth = Mock(side_effect=RuntimeError('font unavailable'))
-        globals_.gFastSlowMoNum = 5
-        options.autoCollect = False
-        refresh_menu(menu)
-        set_checked.assert_called_with(checkbox, [False, False])
-        self.assertFalse(checkbox.mChecked)
-        self.assertTrue(click_checkbox(5, True))
-        sync_reg.set_local_state.assert_called_once_with('cheat', 'autoCollect', True)
-        log.assert_called_once()
+
+class Widget:
+    def __init__(self, *args):
+        self.mParent = None
+        self.mVisible = True
+
+    def Resize(self, x, y, width, height):
+        self.mX, self.mY, self.mWidth, self.mHeight = x, y, width, height
+
+    def AddWidget(self, widget):
+        widget.mParent = self
+
+    def RemoveWidget(self, widget):
+        widget.mParent = None
+
+    def SetVisible(self, visible):
+        self.mVisible = visible
+
+    def SetLabel(self, label):
+        self.mLabel = label
+
+    def SetColor(self, *args):
+        pass
+
+    MarkDirty = GotFocus = LostFocus = RemovedFromManager = SetColor
+
+
+class InGameMenuTests(unittest.TestCase):
+    def setUp(self):
+        tree = ast.parse((ROOT / 'pgvztool/ingame_ui.py').read_text(encoding='utf-8'))
+        tree.body = [node for node in tree.body if not isinstance(node, (ast.Import, ast.ImportFrom))]
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.pages = NS(**runpy.run_path(str(ROOT / 'pgvztool/ingame_pages.py')))
+        self.options = NS()
+        self.dispatcher = Mock()
+        self.sync = Mock()
+        self.app = NS(mBoard=None, mGameScene='Menu', mGameMode='Adventure', applicationStoragePath=self.tmp.name)
+        self.keys = NS(Return=13, Escape=27, Tab=9, Back=8, Delete=46, Left=37, Right=39, Home=36, End=35)
+        lawn = NS(NewLawnButton=Widget, GameButton=NS(MakeButton=Widget), GameScenes=NS(Playing='Playing'),
+                  GameMode=NS(ChallengeZenGarden='Garden', TreeOfWisdom='Tree', Intro='Intro', Upsell='Upsell'))
+        sexy = Mock(Widget=Widget, IMECompatibleWidget=Widget, ButtonListener=type('Listener', (), {}),
+                    KeyCode=self.keys, GlobalStaticVars=NS(gLawnApp=self.app, gSexyAppBase=self.app))
+        sexy.Constants.Language = sexy.Constants.LanguageIndex.zh_cn
+        sexy.Resources.FONT_DWARVENTODCRAFT15 = sexy.Resources.FONT_DWARVENTODCRAFT12 = NS(StringWidth=len)
+        catalog = self.pages.catalog()
+        self.placer = NS(**{name: catalog[name][0][0] for name in self.pages.PLACER_LISTS},
+                         **{name: False for name in self.pages.PLACER_FLAGS})
+        self.placer.to_dict = lambda fields: {k: getattr(self.placer, k) for k in fields}
+        self.speed = {'global': dict(numerator=1, denominator=1), 'board': None}
+        self.scope = dict(Lawn=lawn, Sexy=sexy, pages=self.pages, cheat_option=self.options,
+                          weather=NS(enabled=False, rain=False, storm=False), placer=self.placer,
+                          speed_control=NS(current=lambda: self.speed), zombie_waves=Mock(),
+                          gui_dispatcher=self.dispatcher, sync_reg=self.sync,
+                          System=NS(WeakReference=lambda w: NS(Target=w), Object=NS(ReferenceEquals=lambda a, b: a is b)))
+        exec(compile(tree, 'ingame_ui.py', 'exec'), self.scope)
+        self.scope['_checkbox_image'] = lambda source: NS(mWidth=38, mHeight=36, source=source)
+        self.wm = NS(mFocusWidget=self.app, mWidth=1000, mHeight=600, mUpdateCnt=7,
+                     mKeyDown={17: False}, mIMEHandler=None)
+        self.wm.SetFocus = lambda w: setattr(self.wm, 'mFocusWidget', w)
+        self.dialog = Widget()
+        self.dialog.mWidgetManager = self.wm
+        self.dialog.mDialogHeader = '作弊菜单'
+        self.dialog.GetType = lambda: NS(GetField=lambda name: NS(GetValue=lambda obj: Widget()))
+        self.scroll = Widget()
+        self.dialog.AddWidget(self.scroll)
+        self.home = self.scope['InGameMenu'](self.dialog, self.scroll)
+        self.entry = self.home.inputs[0]
+        self.home.mWidgetManager = self.entry.mWidgetManager = self.wm
+        options = (ROOT / 'gui/js/options.js').read_text(encoding='utf-8')
+        self.fields = set(re.findall(r"'(\w+)'", options.split('const switchGroups = {')[1].split('};')[0]))
+        for field in self.fields:
+            setattr(self.options, field, False)
+        self.home.refresh(self.dialog)
+
+    def go(self, page):
+        self.scope['_memory'].index = page
+        self.home.close_popup()
+
+    def press(self, key):
+        i = next(i for i, (_, k, _) in enumerate(self.home.cells) if k == key)
+        self.home.ButtonDepress(i)
+
+    def start_board(self, **changes):
+        self.app.mGameScene = 'Playing'
+        self.app.mBoard = NS(mManualPaused=False, mPaused=False, mBoardFadeOutCounter=-1,
+                             mNextSurvivalStageCounter=0, mLevelComplete=False)
+        vars(self.app.mBoard).update(changes)
+        return self.app.mBoard
+
+    def test_pause_only_while_expanded_and_preserve_previous_pause(self):
+        for manual, dialog in ((False, False), (True, False), (False, True), (True, True)):
+            with self.subTest(manual=manual, dialog=dialog):
+                board = self.start_board(mManualPaused=manual, mPaused=dialog)
+                self.dialog.AddWidget(self.scroll)
+                self.home.refresh(self.dialog)
+                self.assertEqual((board.mManualPaused, board.mPaused), (manual or not dialog, dialog))
+                self.press('?resource')
+                self.home.handle_back()
+                self.home.refresh(self.dialog)
+                self.assertTrue(board.mManualPaused or board.mPaused)
+                self.dialog.RemoveWidget(self.scroll)
+                self.home.refresh(self.dialog)
+                self.assertEqual((board.mManualPaused, board.mPaused), (manual, dialog))
+
+    def test_pause_skips_noncombat_and_releases_for_transitions(self):
+        board = self.start_board()
+        for mode in ('Garden', 'Tree', 'Intro', 'Upsell'):
+            self.app.mGameMode = mode
+            self.home.refresh(self.dialog)
+            self.assertFalse(board.mManualPaused)
+        self.app.mGameMode = 'Adventure'
+        for scene in ('LevelIntro', 'ZombiesWon', 'Menu'):
+            self.app.mGameScene = scene
+            self.home.refresh(self.dialog)
+            self.assertFalse(board.mManualPaused)
+        for state in (dict(mLevelComplete=True), dict(mBoardFadeOutCounter=0), dict(mNextSurvivalStageCounter=500)):
+            board = self.start_board()
+            self.home.refresh(self.dialog)
+            self.assertTrue(board.mManualPaused)
+            vars(board).update(state)
+            self.home.refresh(self.dialog)
+            self.assertFalse(board.mManualPaused)
+
+    def test_pause_not_transferred_to_another_board_or_left_on_removal(self):
+        self.start_board()
+        self.home.refresh(self.dialog)
+        current = self.start_board(mManualPaused=True)
+        self.home.refresh(self.dialog)
+        self.home.RemovedFromManager(self.wm)
+        self.assertTrue(current.mManualPaused)
+        current.mManualPaused = False
+        self.home.refresh(self.dialog)
+        self.assertTrue(current.mManualPaused)
+        self.home.RemovedFromManager(self.wm)
+        self.assertFalse(current.mManualPaused)
+        self.home.refresh(self.dialog)
+        self.home.detach(self.dialog)
+        self.assertIsNone(self.home.mParent)
+        self.assertTrue(all(not w.mVisible for w in self.home.hidden))
+        self.assertFalse(current.mManualPaused)
+
+    def test_all_web_switches_visible_and_fit_both_heights(self):
+        for height in (600, 500):
+            self.wm.mHeight = height
+            self.home.refresh(self.dialog)
+            self.assertEqual((self.dialog.mWidth, self.dialog.mHeight), (976, height - 20))
+            self.assertTrue(all(not w.mVisible for w in self.home.hidden))
+            switches = []
+            zombies = []
+            for page in range(8):
+                self.go(page)
+                for b, key, _ in self.home.cells:
+                    if key.startswith('#'):
+                        switches.append(key[1:])
+                    if key.startswith('+'):
+                        zombies.append(key[1:])
+                    self.assertLessEqual(b.mX + b.mWidth, self.home.mWidth)
+                    self.assertLessEqual(b.mY + b.mHeight, self.home.prev.mY)
+                self.assertEqual(self.home.used, sum(entry.mVisible for entry in self.home.inputs))
+            self.assertCountEqual(switches, (self.fields - {'disableTachieCensor'}) | set(self.pages.PLACER_FLAGS))
+            self.assertCountEqual(zombies, [item[0] for item in self.home.data['zombies']])
+        self.wm.mIMEHandler = NS(GetType=lambda: NS(Name='MobileIME'))
+        self.go(0)
+        self.press('#disableTachieCensor')
+        self.sync.set_local_state.assert_called_once_with('cheat', 'disableTachieCensor', True)
+
+    def test_toggle_and_web_refresh_do_not_echo(self):
+        self.options.freePlant = True
+        self.home.refresh(self.dialog)
+        button = next(b for b, key, _ in self.home.cells if key == '#freePlant')
+        self.assertIs(button.mButtonImage, self.home.icons[1])
+        self.sync.set_local_state.assert_not_called()
+        self.press('#freePlant')
+        self.sync.set_local_state.assert_called_once_with('cheat', 'freePlant', False)
+
+    def test_wrap_remember_and_restore_focus(self):
+        self.home.ButtonDepress(self.scope['_PREV'])
+        self.assertEqual(self.home.page, 'lineup')
+        self.press('?lineup')
+        self.scroll.mParent = None
+        self.home.refresh(self.dialog)
+        self.assertIsNone(self.home.mParent)
+        self.assertIs(self.wm.mFocusWidget, self.app)
+        self.assertIsNone(self.home.popup)
+        self.dialog.AddWidget(self.scroll)
+        self.home.refresh(self.dialog)
+        self.assertEqual(self.home.page, 'lineup')
+        self.assertEqual(self.pages.PageMemory(self.tmp.name).index, 7)
+        self.home.ButtonDepress(self.scope['_NEXT'])
+        self.assertEqual(self.home.page, 'common')
+        self.scope['_memory'].path.write_text('unknown')
+        self.assertEqual(self.pages.PageMemory(self.tmp.name).index, 0)
+
+    def test_digit_editing_and_delete_does_not_minimize(self):
+        self.wm.SetFocus(self.entry)
+        self.entry.GotFocus()
+        for ch in '123x-4':
+            self.entry.KeyChar(ch)
+        self.entry.KeyDown(self.keys.Left)
+        self.entry.KeyDown(self.keys.Delete)
+        self.entry.KeyUp(self.keys.Delete)
+        self.assertTrue(self.home.handle_back())
+        self.assertIs(self.wm.mFocusWidget, self.entry)
+        self.entry.KeyDown(self.keys.Back)
+        self.assertEqual(self.entry.text, '12')
+        self.wm.mKeyDown[17] = True
+        self.entry.KeyDown(ord('A'))
+        self.wm.mKeyDown[17] = False
+        self.entry.KeyChar('7')
+        self.assertEqual(self.entry.text, '7')
+        self.entry.KeyDown(self.keys.Return)
+        self.assertIs(self.wm.mFocusWidget, self.home)
+        self.dispatcher.invoke_action.assert_not_called()
+
+    def test_resources_explicit_apply_and_limits(self):
+        self.entry.set_text('1')
+        self.press('apply')
+        self.assertIn('关卡', self.home.status)
+        self.app.mBoard = object()
+        for i, (action, _, _, low, high) in enumerate(self.pages.RESOURCES):
+            self.press('?resource')
+            self.press('pick=' + str(i))
+            self.assertEqual(self.entry.text, '')
+            self.dispatcher.reset_mock()
+            for value in ('', str(high + 1)):
+                self.entry.set_text(value)
+                self.press('apply')
+                self.assertIn(str(high), self.home.status)
+            self.entry.set_text(str(low))
+            self.dispatcher.invoke_action.assert_not_called()
+            self.press('apply')
+            self.dispatcher.invoke_action.assert_called_once_with(action, {'value': low})
+        self.options.noSunLimit = True
+        self.press('?resource')
+        self.press('pick=0')
+        self.entry.set_text('2147483647')
+        self.press('apply')
+        self.dispatcher.invoke_action.assert_called_with('setSun', {'value': 2147483647})
+
+    def test_search_and_placement(self):
+        self.go(4)
+        self.press('?seedType')
+        self.entry.insert('Sunflower')
+        self.assertEqual(self.home.matches[0][0], 'Sunflower')
+        self.press('pick=0')
+        self.sync.set_local_state.assert_called_with('placer', 'seedType', 'Sunflower')
+        self.press('?row')
+        self.press('pick=3')
+        self.app.mBoard = object()
+        self.press('placePlant')
+        self.dispatcher.invoke_action.assert_called_with('placePlant', dict(
+            row=2, col=-1, seedType='Peashooter', imitater=False))
+        self.home.inputs[0].set_text('801')
+        self.press('dropCoin')
+        self.assertIn('800', self.home.status)
+        self.go(5)
+        self.press('removeSelected')
+        self.dispatcher.invoke_action.assert_called_with('removeGridItems', dict(
+            row=2, col=-1, gridItemType=self.placer.gridItemType))
+        self.press('removeGridItems')
+        self.dispatcher.invoke_action.assert_called_with('removeGridItems', dict(
+            row=-1, col=-1, gridItemType=self.placer.gridItemType))
+
+    def test_speed_and_save_confirmation(self):
+        self.app.mBoard = object()
+        self.speed['board'] = dict(id=42, numerator=1, denominator=2)
+        self.go(3)
+        self.home.inputs[1].insert('2/3')
+        result = {'action': 'sync', 'state': {}}
+        self.dispatcher.invoke_action.return_value = result
+        self.press('board')
+        self.dispatcher.invoke_action.assert_called_once_with('setBoardSpeed', {'value': '2/3', 'boardId': 42})
+        self.sync.publish_state.assert_called_once_with(result)
+        self.press('perfectAccount')
+        self.dispatcher.invoke_action.assert_called_once()
+        self.press('perfectAccount')
+        self.dispatcher.invoke_action.assert_called_with('perfectAccount', {})
+
+    def test_lineup_and_spawn_roundtrip(self):
+        self.app.mBoard = object()
+        self.go(7)
+        self.press('?lineup')
+        self.entry.insert('LI4')
+        self.assertFalse(self.home.matches)
+        self.press('reset')
+        self.press('later')
+        self.press('pick=15')
+        code = self.home.data['pool'][15][0]
+        self.assertEqual(self.entry.text, code)
+        self.press('applyLineup')
+        self.press('applyLineup')
+        self.dispatcher.invoke_action.assert_called_with('applyLineup', {'code': code})
+        self.dispatcher.invoke_action.return_value = 'abc+/='
+        self.press('getLineup')
+        self.assertEqual(self.entry.text, 'abc+/=')
+        self.go(6)
+        self.press('+Pail')
+        self.press('+TrafficCone')
+        self.press('natural')
+        self.dispatcher.invoke_action.assert_called_with('setZombies', dict(types=['Pail', 'TrafficCone'], natural=True))
+        self.press('forced')
+        self.dispatcher.invoke_action.assert_called_with('setZombies', dict(types=['Pail', 'TrafficCone'], natural=False))
+
+    def test_wave_pagination_and_round_change(self):
+        self.go(6)
+        status = {'id': 37, 'current': 2}
+        self.scope['zombie_waves'].to_dict.return_value = {'status': status}
+        table = dict(types=['Pail', 'Normal', 'Flag', 'TrafficCone', 'Door'],
+                     rows=[[1, 5, 0, 1, 0]] * 11, flagWaves=[False] * 10 + [True])
+        self.dispatcher.invoke_action.return_value = {
+            'action': 'sync', 'state': {'waves': {'status': status, 'table': table}}}
+        self.press('waves')
+        self.assertEqual(self.pages.wave_columns(table)[0], [1, 0, 3, 2, 4])
+        self.press('col+')
+        self.press('row+')
+        self.assertEqual((self.home.wave_row, self.home.wave_col), (1, 1))
+        self.press('refillZombieWaves')
+        self.dispatcher.invoke_action.assert_called_with('refillZombieWaves', {'levelId': 37})
+        self.scope['zombie_waves'].to_dict.return_value = {'status': None}
+        self.home.refresh(self.dialog)
+        self.assertIsNone(self.home.waves)
+        self.assertEqual([key for b, key, style in self.home.cells], ['close'])
+
 
 if __name__ == '__main__':
     unittest.main()

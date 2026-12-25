@@ -334,11 +334,13 @@ class GuiDispatcher:
         if kind == 'snapshot':
             return json.loads(sync_reg.serialize())
 
-        name = request.get('name')
+        return self.invoke_action(request.get('name'), request.get('args', {}))
+
+    def invoke_action(self, name, arguments):
+        """网页与游戏内面板共用的主线程动作入口。会话检查仍由 _execute 执行。"""
         if not isinstance(name, str) or name not in self._actions:
             raise ValueError('unknown GUI action: {}'.format(name))
         handler, fields = self._actions[name]
-        arguments = request.get('args', {})
         if not isinstance(arguments, dict) or set(arguments) != set(key for key, _ in fields):
             raise ValueError('invalid arguments for {}'.format(name))
         values = [convert(arguments[key]) for key, convert in fields]

@@ -5,6 +5,17 @@
 ### 新增
 
 - 「玉米炮投手」功能，打开后玉米投手投掷玉米炮。
+- 新增游戏内修改器。在选项中勾选「开启作弊」，点击悬浮 `+` 即可使用网页前四个标签页的功能。按使用场景重排成八页，无需滚动，支持两键循环翻页、重启后记住上次页面、列表搜索和布阵码编辑。
+- 战斗中展开游戏内修改器会自动暂停，最小化或关闭后恢复原先的暂停状态。禅境花园、智慧树、开场和展示模式不受影响。
+
+### 修改
+
+- 「无冷却种植」改用游戏原生逻辑，开启时刷新正在冷却的卡片，保留阳光、升级前置和封印检查。免除阳光消耗请单独勾选「植物免费」。
+- 移除原版作弊菜单与网页之间的复选框和速度标签同步。游戏内修改器仍与网页共享状态，面板加载或刷新失败时收回悬浮「+」，再次点击即可重试。
+
+### 文档
+
+- 补充 1.4.5 的[作弊菜单展开与滚动点击逻辑](docs/game-mechanics/other/built-in-cheat-menu.md#悬浮窗与控件事件)、[修改器输入框](docs/mod/internals/keyboard-input.md#修改器输入框)和 [PC 版 Python 脚本与 DLL 的加载顺序](docs/mod/internals/startup-board-static-initialization.md#游戏的实际启动顺序)。
 
 ## [1.20.1] - 2026-12-22
 
@@ -666,6 +677,7 @@
 - 修复安卓部分区域无法自动收集、移除天尸诅咒不完整，以及过长命令结果挤出网页界面的问题。
 - 进入月夜无尽前检查屋顶无尽存档，避免未经提示直接覆盖。
 
+[unreleased]: https://github.com/yuchenxi2000/PGvZ-TAS/compare/v1.20.1...main
 [1.20.1]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.20.1
 [1.20.0]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.20.0
 [1.19.3]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.19.3

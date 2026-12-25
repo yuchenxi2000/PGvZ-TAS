@@ -62,8 +62,12 @@ class SpeedControl:
                 }
         return state
 
+    def current(self):
+        """面板读取实时速度，不改变网页推送的比较基准。"""
+        return self._read_state(('global', 'board'))
+
     def to_dict(self, fields=None):
-        state = self._read_state(('global', 'board') if fields is None else fields)
+        state = self.current() if fields is None else self._read_state(fields)
         self._last_snapshot.update(state)
         return state
 

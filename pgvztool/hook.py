@@ -25,6 +25,7 @@ from .dispatcher import gui_dispatcher
 from .speed import speed_control
 from .zombie_waves import zombie_waves
 from .sync import sync_reg
+from .ingame_ui import InGameMenu
 from .overlay import (
     DrawPlantHpAll, DrawPlantCooldowns, DrawZombieHpAll, DrawCraterCooldowns,
     DrawEasyPlaceUI, DrawEasyPlacePortalSelection, DrawSeedPacketNumbers, DrawWaveInfo, DrawSquirrel,
@@ -32,99 +33,63 @@ from .overlay import (
     GetCombatToolRects, IsNativeBattleButtonAt, MovePlantSkillBelowEasyPlace,
 )
 
-_BUILTIN_CHEAT_FIELDS = {5: 'autoCollect', 8: 'wontLose', 11: 'runBackground'}
-
 
 def _install_builtin_cheat_menu_hooks():
-    # ZBCheatDialog 和 Checkbox 都是 internal。用 ILHook 和反射访问，
-    # 避免依赖 IronPython 的类型绑定或短方法的 JIT 内联行为。
-    assembly = clr.GetClrType(Lawn.LawnApp).Assembly
-    menu_type = assembly.GetType('Lawn.ZBCheatDialog', True)
-    checkbox_type = assembly.GetType('Sexy.Checkbox', True)
-    panel_field = menu_type.GetField('mPanel')
-    speed_label_field = menu_type.GetField('mGameSpeedLabel')
-    get_speed_string = menu_type.GetMethod('GetGameSpeedString')
-    id_field = checkbox_type.GetField('mId')
-    checked_field = checkbox_type.GetField('mChecked')
-    set_checked = checkbox_type.GetMethod('SetChecked', (System.Boolean, System.Boolean))
+    menu_type = clr.GetClrType(Lawn.LawnApp).Assembly.GetType('Lawn.ZBCheatDialog', True)
+    scroll_field = menu_type.GetField('mScroll')
     native_auto_collect = menu_type.GetProperty('EnableCoinAutoCollect')
     native_wont_lose = menu_type.GetProperty('EnableNoZombieInHouse')
-
-    last_menu = None
-    last_values = None
-    last_speed = None
-
-    def apply_checkbox(checkbox_id, enabled):
-        field = _BUILTIN_CHEAT_FIELDS.get(checkbox_id)
-        if field is None:
-            return False
-        sync_reg.set_local_state('cheat', field, enabled)
-        return True
+    homes = ConditionalWeakTable[Lawn.LawnDialog, System.Object]()
 
     def refresh_menu(menu):
-        nonlocal last_menu, last_values, last_speed
-        same_menu = last_menu is not None and System.Object.ReferenceEquals(last_menu.Target, menu)
-        values = {key: getattr(cheat_option, field) for key, field in _BUILTIN_CHEAT_FIELDS.items()}
-        if not same_menu or values != last_values:
-            for row in panel_field.GetValue(menu).mWidgets:
-                for widget in row.mWidgets:
-                    if not checkbox_type.IsInstanceOfType(widget):
-                        continue
-                    checkbox_id = id_field.GetValue(widget)
-                    if checkbox_id in values and checked_field.GetValue(widget) != values[checkbox_id]:
-                        set_checked.Invoke(widget, System.Array[System.Object]([values[checkbox_id], False]))
-            last_menu = System.WeakReference(menu)
-            last_values = values
-
-        global_state = Sexy.GlobalStaticVars
-        is_slow = global_state.gSlowMo
-        factor = global_state.gFastSlowMoNum
-        speed = global_state.gFastMo, is_slow, factor
-        if same_menu and speed == last_speed:
-            return
-        last_speed = speed
+        found, home = homes.TryGetValue(menu)
         try:
-            # 网页和脚本直接写全局速度字段，不经过原生按钮的文字更新。
-            weak_label = speed_label_field.GetValue(menu)
-            label = clr.Reference[Lawn.Label]()
-            if weak_label is not None and weak_label.TryGetTarget(label):
-                widget = label.Value
-                speed_text = '速度控制 当前:{}x'.format(get_speed_string.Invoke(menu, None))
-                # StashFont 在 IronPython 中只暴露实现的 StringWidth，没有接口的默认 MeasureString。
-                if is_slow and factor > 0 and widget.mFont.StringWidth(speed_text) > widget.mWidth:
-                    speed_text = '速度控制 当前:1/{}x'.format(factor)
-                widget.mText = speed_text
+            if not found:
+                scroll = scroll_field.GetValue(menu)
+                if scroll.mParent is None:
+                    return
+                home = InGameMenu(menu, scroll)
+                homes.Add(menu, home)
+            home.refresh(menu)
         except Exception as error:
-            Sexy.Debug.Log(Sexy.DebugType.Error, '[pgvztool] cannot refresh built-in speed label: {}'.format(error))
+            Sexy.Debug.Log(Sexy.DebugType.Error, '[pgvztool] cannot refresh in-game menu: {}'.format(error))
+            homes.Remove(menu)
+            if home is not None:
+                home.detach(menu)
+            # 收起后不再逐帧重试，下次点击悬浮窗时重新创建面板。
+            if scroll_field.GetValue(menu).mParent is not None:
+                menu.ButtonDepress(1000)
 
-    click_type = System.Func[System.Int32, System.Boolean, System.Boolean]
-    click_callback = click_type(apply_checkbox)
     refresh_type = System.Action[System.Object]
     refresh_callback = refresh_type(refresh_menu)
 
-    def route_checkbox_click(il):
-        cursor = MonoMod.Cil.ILCursor(il)
-        # 保留按钮音效。未接管的复选框继续执行原生 switch。
-        play_sample = next(ins for ins in il.Body.Instructions
-                           if ins.OpCode == OpCodes.Callvirt and ins.Operand.Name == 'PlaySample')
-        cursor.Goto(play_sample, MonoMod.Cil.MoveType.After)
-        original_switch = cursor.DefineLabel()
-        cursor.Emit(OpCodes.Ldarg_1)
-        cursor.Emit(OpCodes.Ldarg_2)
-        cursor.EmitDelegate[click_type](click_callback)
-        cursor.Emit(OpCodes.Brfalse, original_switch)
-        cursor.Emit(OpCodes.Ret)
-        cursor.MarkLabel(original_switch)
+    def handle_back(menu):
+        found, home = homes.TryGetValue(menu)
+        return found and home.handle_back()
 
-    def replace_menu_refresh(il):
+    def route_menu_back(il):
         cursor = MonoMod.Cil.ILCursor(il)
-        # Update 的前半段维护放大模式的按钮和可见性。后半段只刷新旧开关。
-        set_disabled = next(ins for ins in il.Body.Instructions
-                            if ins.OpCode == OpCodes.Stfld and ins.Operand.Name == 'mDisabled')
-        cursor.Goto(set_disabled, MonoMod.Cil.MoveType.After)
+        original_back = cursor.DefineLabel()
+        back_type = System.Func[System.Object, System.Boolean]
         cursor.Emit(OpCodes.Ldarg_0)
-        cursor.EmitDelegate[refresh_type](refresh_callback)
+        cursor.EmitDelegate[back_type](back_type(handle_back))
+        cursor.Emit(OpCodes.Brfalse, original_back)
+        cursor.Emit(OpCodes.Ldc_I4_1)
         cursor.Emit(OpCodes.Ret)
+        cursor.MarkLabel(original_back)
+
+    def refresh_after_call(method, skip_rest=False):
+        # Board 比悬浮窗先更新。展开和最小化在松手事件内同步，避免多跑或少跑一帧。
+        def edit(il):
+            last = next(ins for ins in reversed(list(il.Body.Instructions))
+                        if ins.OpCode in (OpCodes.Call, OpCodes.Callvirt) and ins.Operand.Name == method)
+            cursor = MonoMod.Cil.ILCursor(il)
+            cursor.Goto(last, MonoMod.Cil.MoveType.After)
+            cursor.Emit(OpCodes.Ldarg_0)
+            cursor.EmitDelegate[refresh_type](refresh_callback)
+            if skip_rest:
+                cursor.Emit(OpCodes.Ret)
+        return edit
 
     def allow_native_auto_collect_disable_only(il):
         cursor = MonoMod.Cil.ILCursor(il)
@@ -138,8 +103,12 @@ def _install_builtin_cheat_menu_hooks():
     hooks = []
     try:
         for method, edit in (
-            (menu_type.GetMethod('CheckboxChecked'), route_checkbox_click),
-            (menu_type.GetMethod('Update'), replace_menu_refresh),
+            # Update 在 SetVisible 后只更新原版面板中的按钮和复选框。
+            (menu_type.GetMethod('Update'), refresh_after_call('SetVisible', skip_rest=True)),
+            # 等原版写完 _isMinimalized，再展开面板，确保失败时可以直接收起。
+            (menu_type.GetMethod('MouseUp', (System.Int32,) * 3), refresh_after_call('MouseUp')),
+            (menu_type.GetMethod('ButtonDepress'), refresh_after_call('RemoveWidget')),
+            (menu_type.GetMethod('BackButtonPress'), route_menu_back),
             (native_auto_collect.GetSetMethod(), allow_native_auto_collect_disable_only),
         ):
             hooks.append(ILHook(method, MonoMod.Cil.ILContext.Manipulator(edit)))

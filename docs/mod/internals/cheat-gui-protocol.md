@@ -204,7 +204,7 @@ PC 的恢复设置只在每个游戏进程的首个成功连接时应用，手�
 枚举转换失败、属性只读或赋值时出现类型转换错误，也跳过该项并继续处理其余选项。
 未知状态对象和非字典的对象数据同样忽略，不做整份请求预校验。
 
-这些操作都在主线程完成，包括 `noCooldown` 对游戏字段的读写和脚本开关的启停。
+这些操作都在主线程完成。`cheat.noCooldown` 读取原生 `ZBCheatDialog.EnableNoCoolDownPlanting`，开启时先刷新当前卡槽，再启用原生钩子。`cheat.freePlant` 独立控制卡片费用。两个入口都不改写 `mEasyPlantingCheat`。
 会话校验保持不变；其他游戏运行时异常仍按请求 ID 回传。
 
 `connect` 和 `snapshot` 请求的 `value` 是完整的 `sync` 消息。`apply` 返回相同结构，`state` 仅含请求涉及的可序列化字段，字段值在全部写入完成后从游戏重新读取。没有可返回的字段时，`apply` 的 `value` 为 `null`。
@@ -248,17 +248,21 @@ sync_reg.push_state(cheat=('daisyMode', 'danceMode'), weather=None)
 部分天气状态沿用之前收到的字段。
 远端更新不回发 `apply`。PC 保存收到的复选框状态，手机只更新当前页面。
 
-### 内置作弊菜单同步
+### 游戏内修改器与网页同步
 
-PGvZ-TAS 在模组导入时安装 `ZBCheatDialog` 的 IL 钩子。复选框 5（自动收集资源）、8（房主无敌）和 11（后台运行）分别写入 `cheat.autoCollect`、`cheat.wontLose` 和 `cheat.runBackground`，在状态生效后推送该字段。菜单刷新时也从 `CheatOption` 读取这三个状态，设置复选框时关闭监听回调。
+`pgvztool/hook.py` 在模组导入时安装 `ZBCheatDialog` 的 IL 钩子，首次展开时用 `ConditionalWeakTable` 为对话框关联一个 `pgvztool/ingame_ui.py` 中的 `InGameMenu`。原生逻辑仍处理悬浮窗的拖动、展开和最小化。游戏主线程根据 `mScroll.mParent` 判断展开状态。`Update()` 执行到 `SetVisible()` 后直接刷新新面板，跳过原版控件更新。
 
-挂钩内置菜单时关闭已有的原生自动收集、房主无敌钩子。玩家资料载入时尝试重新开启原生自动收集的调用也会被拦截。后台运行字段立即写入 `Main.RunWhenLocked`，失焦时仍通过现有钩子应用。三个内置复选框沿用 PGvZ-TAS 的同步和保存规则，PC 由网页保存收到的状态。
+- 展开时隐藏原生滚动区及高度调整按钮，按 `WidgetManager` 的逻辑尺寸布局，左右各留 12、上下各留 10。最小化时解除控件挂载，若焦点还在修改器中则交还之前的控件。
+- [展开修改器时的战斗暂停](../../game-mechanics/other/built-in-cheat-menu.md#展开修改器时的战斗暂停)只影响当前战斗。手动暂停标记不进入网页状态，也不写入页码偏好。
+- `pgvztool/ingame_pages.py` 定义八个主页面，用稳定的英文标识将当前页写入 `applicationStoragePath/pgvztool-page.txt`。读取失败或标识无效时使用首页，写入失败仍在当前进程记页。列表、波次详情与待确认操作不会随页码恢复。
+- 面板复用 `NewLawnButton` 和两个[输入框](keyboard-input.md#修改器输入框)。开关在松手确认后用 `SyncRegistry.set_local_state()` 更新 `cheat`、`placer` 或 `weather`。从游戏状态回填图标和选项不产生第二次写入。出怪种类和布阵码保留在本地，点击动作才会提交。
+- 网页与游戏内列表共用 `gui/js/data.js`。赋值右侧为标准 JSON，游戏只用 `json.loads()` 读取数据。选择器每组最多 15 项。切换资源后清空数值草稿。
+- 两个入口共用 `GuiDispatcher.invoke_action()` 的动作表、参数校验和枚举转换。游戏内调用直接在主线程执行，收到同步结果后调用 `publish_state()`。网页仍先走会话校验。面板读取实时速度用 `SpeedControl.current()`，不会改变网页的推送基准。
+- `set_local_state()` 记录本次游戏进程中经面板操作过的字段。网页首次连接时，恢复本地设置会跳过这些字段，快照返回游戏中的实际值。之后网页主动发送的 `apply` 照常生效。PC 仍由网页保存收到的设置。
 
-`SyncRegistry.set_local_state()` 记录本次游戏进程中经内置菜单操作过的字段。网页第一次连接时，恢复的本地设置跳过这些字段，快照返回游戏中的实际值。之后网页主动发送的 `apply` 照常生效。
+安装钩子时关闭已有的原生自动收集、房主无敌钩子，并拦截玩家资料载入时重新开启原生自动收集的调用。后台运行字段立即写入 `Main.RunWhenLocked`，失焦时仍通过现有钩子应用。
 
-内置菜单更新时也检查全局速度字段。网页或脚本改速后，菜单用游戏原有的 `GetGameSpeedString()` 刷新“速度控制 当前”标签。
-慢速档小数超出原标签宽度时，显示精确的倒数分数，例如 `1/3x`。测量使用 `StashFont` 实现的
-`StringWidth()`，因为 IronPython 在该类型上无法调用 `Font.MeasureString()` 的默认接口实现。
+原版复选框和速度标签不参与网页同步。创建或刷新面板失败时记录错误，卸下已挂载的面板并释放其施加的暂停，再通过 `ButtonDepress(1000)` 收起悬浮窗。下次点击悬浮 `+` 时重新创建面板。
 
 ### 彩蛋状态
 

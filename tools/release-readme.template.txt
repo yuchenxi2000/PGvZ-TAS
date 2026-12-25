@@ -43,6 +43,8 @@ PGvZTool v{{MOD_VERSION}} for PGvZ v{{GAME_VERSION}}
 
 ===== 使用提示 =====
 
+在游戏选项中勾选「开启作弊」，点悬浮 + 即可打开游戏内修改器。底部两键循环切换八页，重启后仍保留上次页码。地形和调试请使用网页。
+
 1. 启动游戏后打开网页，等页眉显示「可操作」再使用普通功能。
 2. 点击「基础」「场地」「关卡与显示」「出怪与布阵」「地形」或「调试」切换功能页。页眉的语言选项可在中文和英文之间切换。
 3. 在「地形」页点击「读取当前地形」，再选择画笔，点击格子或拖动矩形编辑草稿。点击「实施修改」时，背景、6×9 格子与六行类型会写入当时的关卡。
@@ -148,9 +150,8 @@ pause = Enter
    本修改器已适配常见非英文输入法；如果当前输入法仍然拦截快捷键，请切换到英文输入法后再试。
 
 9. 修改器显示的状态与游戏内不一致
-   内置菜单的「自动收集资源」「房主无敌」「后台运行」会与网页同步，第一项在网页上显示为「自动收集」。
-   内置菜单和网页各有一个「无冷却种植」开关。两个开关修改不同的游戏状态，互不同步。内置菜单会刷新冷却中的卡片，仍按原规则扣除阳光。网页开关会跳过卡片冷却检查，普通卡槽种植也会免除阳光消耗。
-   网页「关卡与显示」的「全局速度」对应内置菜单的倍速。「关卡速度」只影响当前关卡的游戏逻辑。
+   游戏内修改器和网页共用开关状态。「无冷却种植」只消除卡片冷却。免除阳光消耗请单独勾选「植物免费」。
+   「全局速度」影响整个游戏。「关卡速度」只影响当前关卡的游戏逻辑。
    如果其他选项显示不一致，请检查是否还有其他模组或调试工具在修改同一设置。
 
 ===== 启动错误日志 =====
@@ -218,6 +219,8 @@ Option 2: manual install
 5. Start the game, then tap 「修改器」 on the main menu or open http://localhost:58080 in your browser.
 
 ===== Usage Notes =====
+
+Enable cheats in the game options and click the floating + to open the in-game panel. Prev and Next cycle through eight pages. The panel remembers your page across restarts. Terrain and Debug remain available in the web console.
 
 1. Start the game, open the web console, and wait for the header to show “Ready” before using regular controls.
 2. Use the Basics, Board, Stage & Display, Spawns & Lineup, Terrain, or Debug tab to switch features. The language selector in the header switches between Chinese and English.
@@ -324,9 +327,8 @@ Project source: https://github.com/yuchenxi2000/PGvZ-TAS
    Common non-English input methods are supported. If the current input method still intercepts shortcuts, switch to an English input method and try again.
 
 9. The web console’s state does not match the game
-   The built-in menu’s auto-collect, house invincibility, and background-run switches sync with “Auto Collect,” “House Invincible,” and “Run In Background” in the web console.
-   The built-in “无冷却种植” switch and the web console’s “No Plant Cooldown” switch change different game settings and do not sync. The built-in switch refreshes cards on cooldown and keeps their usual sun costs. The web switch bypasses the cooldown check and waives sun costs when planting from regular seed slots.
-   In Stage & Display, “Global Speed” corresponds to the built-in menu’s speed. “Level Speed” affects the current level’s game logic.
+   The in-game panel and web console share switch states. “No Plant Cooldown” only removes card cooldowns. Enable “Free Plants” separately to waive sun costs.
+   “Global Speed” affects the entire game. “Level Speed” affects the current level’s game logic.
    If other settings differ, check whether another mod or debugging tool is changing the same setting.
 
 ===== Startup Error Log =====

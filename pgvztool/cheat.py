@@ -4,8 +4,14 @@
 import Lawn
 import Lawn.Creative
 import Sexy
+import clr
 from pgvz import *
 from .sync import Serializable
+
+# 原版无冷却由 internal 的 ZBCheatDialog 管理，独立于免扣阳光的调试开关。
+_no_cooldown_planting = clr.GetClrType(Lawn.LawnApp).Assembly.GetType(
+    'Lawn.ZBCheatDialog', True
+).GetProperty('EnableNoCoolDownPlanting')
 
 # 天气控制
 class WeatherControl(Serializable):
@@ -195,10 +201,18 @@ class CheatOption(Serializable):
 
     @property
     def noCooldown(self):
-        return GetLawnApp().mEasyPlantingCheat
+        return _no_cooldown_planting.GetValue(None)
+
     @noCooldown.setter
     def noCooldown(self, value):
-        GetLawnApp().mEasyPlantingCheat = value
+        if not isinstance(value, bool):
+            raise TypeError('expected a noCooldown boolean')
+        # 与 ZBCheatDialog.CheckboxChecked(1) 一致，先刷新现有卡片，再切换原生钩子。
+        if value:
+            board = GetBoard()
+            if board is not None and board.mSeedBank is not None:
+                board.mSeedBank.RefreshAllPackets()
+        _no_cooldown_planting.SetValue(None, value)
 
     @property
     def daisyMode(self):

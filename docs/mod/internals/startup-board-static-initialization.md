@@ -28,7 +28,7 @@ System.IndexOutOfRangeException: Index was outside the bounds of the array.
 Main.Initialize()
 ├─ IronPyInteractive.Serve()
 │  ├─ PyHub.Initialize()
-│  │  └─ RunAllModules()                 执行 mods/ 顶层 .py 文件
+│  │  └─ RunAllModules()                 执行 mods/ 顶层 .py 或加载 .dll
 │  └─ mWS.Start()                        开始接受 /Py WebSocket 连接
 └─ base.Initialize()
    └─ Main.LoadContent()
@@ -40,6 +40,8 @@ Main.Initialize()
       └─ gSexyAppBase.StartLoadingThread()
          └─ mLoadingThreadStarted = true
 ```
+
+按 PGvZ 1.4.5 PC 版的 `LawnMod/IronPyInteractive.cs`，`PyHub.RunAllModules()` 只枚举指定目录的顶层文件，没有显式排序。`.py` 分支编译并执行脚本，`.dll` 分支依次调用 `Assembly.LoadFrom(path)`、`mPyEnj.Runtime.LoadAssembly(assembly)` 和 `mPyEnj.Runtime.ImportModule(assembly.GetName().Name)`。加载器没有显式调用普通 C# 类的 `Main()` 或 `Init()`。在 `Sexy/Main.cs` 中关闭 IronPython 后，`Initialize(runModules: false)` 会跳过普通 `mods/` 目录的两种文件，`cust/mods` 另行处理。
 
 这里容易产生两个误解：
 
