@@ -52,7 +52,7 @@ PGvZ 1.4.3 有三处以 `IsScaryPotterLevel()` 限定的入口：
 另一个陷阱是 `ScaryPotterOpenPot` 无条件调用 `ScaryPotterIsCompleted`；当场上没有罐子
 且没有敌方僵尸时，普通关卡也会进入 `SpawnLevelAward`，提前设定胜利和生成奖励。
 修改器挂钩带有场地物品遍历的 `ScaryPotterIsCompleted`，在非砸罐子关卡中返回 `False`。
-这也覆盖网页“砸开罐子”的批量操作；真正的砸罐子关卡继续使用原生通关判定，普通关卡的
+这也覆盖游戏内第 4 页和网页「砸开罐子」的批量操作。真正的砸罐子关卡继续使用原生通关判定，普通关卡的
 其他结算路径不受影响。
 
 ## 反编译源码导航

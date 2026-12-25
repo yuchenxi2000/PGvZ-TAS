@@ -36,7 +36,7 @@ SDL 文本输入/输入法
 
 PC 版 1.4.5 实测，IronPython 为原生 `Sexy.EditListener` 生成接口实现时在 `NewTypeMaker.StoreOverriddenMethod` 抛出索引越界异常。`pgvztool/ingame_ui.py` 中的 `TextInput` 直接继承 `Sexy.IMECompatibleWidget`。桌面端通过 `GotFocus()` 和 `LostFocus()` 维护 `WidgetManager.mIMEHotWidget`，热区使用控件的绝对逻辑坐标。
 
-`KeyChar()` 按字段接收字符。资源和坐标限制为十位以内的整数，速度还接受小数点和斜杠，布阵码只允许 Base64 字符，搜索可输入中英文。`KeyDown()` 处理光标、删除、全选和结束编辑。回车、Tab 或 Esc 结束编辑，不提交数值。
+`KeyChar()` 按字段接收字符。资源和坐标限制为十位以内的整数，速度还接受小数点和斜杠，最多 40 个字符。布阵码会去掉空白，只允许 Base64 字符，最多 4096 个字符。搜索可输入中英文，最多 48 个字符。`KeyDown()` 处理光标、删除、全选和结束编辑。回车、Tab 或 Esc 结束编辑，不提交数值。
 
 PGvZ 1.4.5 的 `WidgetManager` 将左右 Ctrl 合并到 `mKeyDown[17]`。macOS 重构版的 MonoGame 将左右 Command 映射为 `Keys.LeftWindows` 和 `Keys.RightWindows`。`Main.HandleInput()` 只提前分发 Shift、Ctrl 和 Alt，其余按键按键码升序分发。同一帧按下 Command 和 V 时，V（86）先于 Command（91 或 92）到达输入框。因此 macOS 输入框从 `Keyboard.GetState()` 读取 Command 状态，`KeyDown()` 和 `KeyChar()` 共用这一判断，避免漏掉快捷键或把字母写入输入框。
 

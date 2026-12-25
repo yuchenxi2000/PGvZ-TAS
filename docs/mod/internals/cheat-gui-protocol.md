@@ -2,6 +2,8 @@
 
 ## 整体架构
 
+游戏内面板和网页共用游戏主线程上的开关、放置器和动作表。面板在本地直接调用，无需 HTTP 会话。网页通过本机服务提交请求。
+
 ```
 浏览器 (gui/index.html + gui/js/)
     ├─ 本机 HTTP (58080–58089) → 静态文件和 JSON API
@@ -14,13 +16,14 @@
 
 - `gui/js/connection.js` 负责 HTTP 请求、页面会话和状态同步。
 - `gui/js/debug.js` 负责调试页的自定义 Python 代码。它只在用户发送代码时建立 WebSocket。
-- `gui/js/options.js` 定义开关分组、默认值和本地存储，`gui/js/app.js` 负责 Vue 界面与业务交互，
+- `gui/js/options.js` 定义网页开关分组和连接前的默认值，`gui/js/app.js` 负责 Vue 界面与业务交互，
   `gui/js/terrain.js` 负责地形草稿与拖选。
+- `pgvztool/ingame_ui.py` 处理面板布局、输入和事件，`pgvztool/ingame_pages.py` 定义分页并读取共用列表。`pgvztool/settings.py` 负责启动恢复和设置写入。
 - `pgvztool/gui_http.py` 提供静态文件、启动状态以及 JSON 请求和轮询接口。
 - `pgvztool/dispatcher.py` 管理请求队列、动作映射和结果，`pgvztool/sync.py` 管理会话与状态版本。
 - `pgvztool/hook.py` 提供主线程执行入口。动作在 `cheat_actions.py`、`placer.py` 和 `speed.py` 中同步执行。
 
-普通按钮调用 `sendAction(name, args)`，开关与放置器选项调用 `applyState(state)`。
+网页普通按钮调用 `sendAction(name, args)`，开关与放置器选项调用 `applyState(state)`。
 HTTP 线程只读已发布的响应数据。读取或修改游戏对象的业务逻辑均由主线程执行。
 
 ## 启动就绪探测
@@ -108,7 +111,7 @@ HTTP 服务以 `mods/gui/` 为 URL 根目录。URL 解码后统一斜杠，通�
 
 所有页面通过 `connect` 读取游戏当前快照。首次连接、重连和所有页面关闭后的再次连接都不写入开关。
 
-主线程在动作、选项和快照请求执行前校验页面是否已加入。未加入或已释放的页面收到
+主线程在执行网页提交的动作、选项和快照请求前校验页面是否已加入。未加入或已释放的页面收到
 `SessionRejected`。结果队列按页面 ID 隔离，各页可以领取自己的初始化和动作结果。
 网络线程只领取已生成的共享状态更新与页面结果。
 
@@ -116,7 +119,7 @@ HTTP 服务以 `mods/gui/` 为 URL 根目录。URL 解码后统一斜杠，通�
 
 网络线程只调用 `gui_dispatcher.submit(json_str)`、`poll(client_id)`、
 `acknowledge(client_id, json_ids)` 和 `cancel(client_id, json_ids)`，后两者仅处理队列元数据。
-`submit()` 验证请求外壳后入队，立即返回 `queued`；所有会话、状态和业务调用都在
+`submit()` 验证请求外壳后入队，立即返回 `queued`；网页请求涉及的会话、状态和业务调用都在
 `run_pending()` 中执行。请求格式如下：
 
 ```json
@@ -207,8 +210,8 @@ HTTP 连接失败或服务实例变更时，网页约 3 秒后重新查询状态
 {
   "action": "sync",
   "revision": 1,
-  "modVersion": "1.18.3",
-  "gameVersion": "1.4.3",
+  "modVersion": "2.0.0",
+  "gameVersion": "1.4.5",
   "state": {
     "cheat": {"freePlant": false, "autoCollect": true, "noCooldown": false},
     "placer": {"seedType": "Peashooter", "easyPlaceEnabled": true},
@@ -223,7 +226,7 @@ HTTP 连接失败或服务实例变更时，网页约 3 秒后重新查询状态
 
 ### 模组主动推送状态
 
-游戏主线程中，模组修改已注册状态后调用 `sync_reg.push_state(**groups)`。形参名是注册的状态组，字符串选一个字段，字段名序列选多个字段，`None` 读取整组：
+脚本对开关的临时赋值不会自动写入设置文件。要让已生效的开关在重启后恢复，并通知当前网页，在游戏主线程调用 `sync_reg.push_state(**groups)`。形参名是注册的状态组，字符串选一个字段，字段名序列选多个字段，`None` 读取整组：
 
 ```python
 from pgvztool import cheat_option, sync_reg
@@ -252,7 +255,7 @@ sync_reg.push_state(cheat=('daisyMode', 'danceMode'), weather=None)
 - [展开修改器时的战斗暂停](../../game-mechanics/other/built-in-cheat-menu.md#展开修改器时的战斗暂停)只影响当前战斗。手动暂停标记不进入网页状态，也不写入页码偏好。
 - `pgvztool/ingame_pages.py` 定义八个主页面。翻页和切换语言通过 `SwitchSettings.set_panel()` 写入同一份设置。切换语言会重绘当前页面或弹出的列表，保留搜索词和输入草稿，取消待确认操作。
 - 面板复用 `NewLawnButton` 和两个[输入框](keyboard-input.md#修改器输入框)。开关在松手确认后用 `SyncRegistry.set_local_state()` 更新 `cheat`、`placer` 或 `weather`。从游戏状态回填图标和选项不产生第二次写入。出怪种类和布阵码保留在本地，点击动作才会提交。
-- 网页与游戏内列表共用 `gui/js/data.js`。赋值右侧为标准 JSON，游戏只用 `json.loads()` 读取数据。选择器每组最多 15 项。切换资源后清空数值草稿。
+- 网页与面板的植物、僵尸、关卡、布阵预设等列表共用 `gui/js/data.js`。保留 `window.PGvZData = ` 赋值前缀，右侧必须为标准 JSON。`catalog()` 首次创建面板时按模组目录读取并缓存，使用 `json.loads()` 解析。macOS 版 IronPython 缺少 `os.readlink`，定位文件时避免调用 `Path.resolve()`。选择器每组最多 15 项。切换资源后清空数值草稿。
 - 两个入口共用 `GuiDispatcher.invoke_action()` 的动作表、参数校验和枚举转换。游戏内调用直接在主线程执行，收到同步结果后调用 `publish_state()`。网页仍先走会话校验。面板读取实时速度用 `SpeedControl.current()`，不会改变网页的推送基准。
 - 游戏内开关与网页共用[修改器设置文件](#修改器设置文件)。
 
@@ -262,7 +265,7 @@ sync_reg.push_state(cheat=('daisyMode', 'danceMode'), weather=None)
 
 ### 彩蛋状态
 
-“关卡与显示”的六个彩蛋开关以 `cheat` 属性同步。`cheat_option` 读取 `LawnApp` 的全局字段，网页写入时同时应用到当前 `Board`，无需通过键盘口令的智慧树高度检查。`Board.LoadGame()` 成功后，挂钩用当前 `cheat_option` 恢复关卡的彩蛋状态，并在应用期间暂时静音。音效按钮使用独立的 `playKonamiSound` 动作，由主线程调用 `LawnApp.PlayFoley(FoleyType.Drop)`。
+游戏内第 5 页「显示与彩蛋」和网页「关卡与显示」的六个彩蛋开关以 `cheat` 属性同步。`cheat_option` 读取 `LawnApp` 的全局字段，网页写入时同时应用到当前 `Board`，无需通过键盘口令的智慧树高度检查。`Board.LoadGame()` 成功后，挂钩用当前 `cheat_option` 恢复关卡的彩蛋状态，并在应用期间暂时静音。音效按钮使用独立的 `playKonamiSound` 动作，由主线程调用 `LawnApp.PlayFoley(FoleyType.Drop)`。
 
 `Board.DoTypingCheck()` 和 `GameSelector.KeyDown()` 对比原生按键处理前后的彩蛋状态，通过 `push_state()` 发送实际变化的字段。
 
@@ -279,7 +282,7 @@ sync_reg.push_state(cheat=('daisyMode', 'danceMode'), weather=None)
 无效速度返回 `InvalidSpeed`。成功回包携带对应字段的 `sync` 消息，沿用推送的版本顺序。
 
 有活动网页时，`DoUpdateFrames()` 在原方法返回后比较两项实际速度与最近发送的状态，按变化字段
-推送。原生按钮、脚本和直接写游戏字段的调试代码都通过这条路径更新网页。网页更新当前值和快捷档，
+推送。脚本和直接写游戏字段的调试代码通过这条路径更新网页。面板调速成功时还会直接发布动作返回的同步消息。网页更新当前值和快捷档，
 输入草稿由用户编辑，提交中的动作由对应回包确认。相关底层限制见[游戏速度控制机制](../../game-mechanics/other/speed-control.md)。
 
 ### 出怪列表
@@ -373,9 +376,19 @@ sync_reg.push_state(cheat=('daisyMode', 'danceMode'), weather=None)
 `pgvztool/settings.py` 的 `SwitchSettings` 管理 `applicationStoragePath/docs/userdata/pgvztool-settings.json`。同一存档目录的所有玩家共用该文件。后台导入仅绑定对象。主线程首次调用 `GuiDispatcher.run_pending()` 时，在处理队列之前加载一次，即使没有任何网页请求或当前只能处理连接也会执行。
 
 - `cheat` 保存 `CheatOption.to_dict()` 中的布尔开关，`placer` 仅保存 `PLACER_FLAGS` 中的 `imitater`、`mindCtrl`、`potReverse`、`easyPlaceEnabled`。恢复时跳过未知字段、非布尔值及与默认值相同的字段。设置文件缺失或无法解析时保留模组默认值。
-- `panel.page` 保存页面的稳定英文标识，缺失或无效时使用首页。`panel.language` 保存手动选择的 `zh` 或 `en`，未指定或无效时跟随游戏语言。两项不参与网页状态同步，不读取旧页码文件。
-- 网页提交 `apply`，面板调用 `set_local_state()`，键盘彩蛋通过 `push_state()` 报告变化。注册表回读已生效的值，按字段更新缓存。开关变更时写入同目录临时文件，关闭后调用 `File.Move(temp, path, True)` 替换。写入失败会记录错误，当前操作仍生效，下次更新开关时重试。
-- 电脑与手机网页都只读取连接快照。旧 `localStorage` 项 `pgvz-gui-checkbox-state` 不再读写或导入。网页语言仍保存在浏览器。
+- `panel.page` 保存页面的稳定英文标识，按当前页面顺序为 `common`、`traits`、`place`、`tools`、`display`、`stage`、`spawn`、`lineup`。调整顺序后仍按标识定位。缺失或无效时使用首页。`panel.language` 保存手动选择的 `zh` 或 `en`，未指定或无效时跟随游戏语言。两项不参与网页状态同步，不读取旧页码文件。
+- 网页提交 `apply`，面板调用 `set_local_state()`，键盘彩蛋通过 `push_state()` 报告变化。注册表回读已生效的值，按字段更新缓存。开关变更、翻页或切换面板语言时写入同目录临时文件，关闭后调用 `File.Move(temp, path, True)` 替换。读写异常由 `Sexy.Debug.Log` 记录，前缀为 `[pgvztool.settings]`。写入失败时当前操作仍生效，下次更新开关、翻页或切换语言时重试。
+- 电脑与手机网页首次连接和重连时都只读取游戏快照。旧 `localStorage` 项 `pgvz-gui-checkbox-state` 不再读写或导入。网页语言仍保存在浏览器的 `pgvz-gui-language` 中。
+
+下面的设置示例让面板以英文打开第 3 页，并在启动时开启无冷却种植，保留阳光费用。省略的字段使用默认值。
+
+```json
+{
+  "cheat": {"noCooldown": true, "freePlant": false},
+  "placer": {"imitater": false},
+  "panel": {"page": "place", "language": "en"}
+}
+```
 
 ## 如何新增一个修改选项
 
@@ -408,7 +421,15 @@ def xxx(self, value):
 分组：手机端隐藏不起作用的“后台运行”，电脑端隐藏原生没有遮挡的“去除立绘遮挡”。
 隐藏不移除同步字段。“去除立绘遮挡”属于“常用修改”，前后端均默认开启；连接时各平台均拉取游戏当前选项。原生平台和立绘范围见[图鉴立绘遮挡](../../game-mechanics/other/almanac-portrait-censorship.md)。
 
-### 3. 通信流程
+### 3. 游戏内面板与持久化
+
+在 `pgvztool/ingame_pages.py` 对应分组加入 `('xxx', '中文名称', 'English label')`。`_toggles()` 每页排四列，每列最多六项。已满的分组需先调整布局，避免新增项目被截掉。安卓用 `MOBILE_OPTION` 替换「后台运行」所在格，桌面端保留「后台运行」。
+
+新增的公开布尔型 `cheat` 属性默认参与启动恢复。属性的 setter 可能在尚无关卡时调用，应能处理空 Board。放置器的新开关需列入 `PLACER_FLAGS` 才会持久化。用 `tests/test_builtin_cheat_menu.py` 核对两端开关覆盖和布局，用 `tests/test_gui_dispatcher.py` 检查读写与恢复。
+
+### 4. 两个入口的通信流程
+
+面板勾选后直接调用 `sync_reg.set_local_state('cheat', 'xxx', value)`。注册表回读实际值，更新设置，有活动网页时发布状态。网页操作的路径如下。
 
 ```
 用户勾选复选框
@@ -419,7 +440,7 @@ def xxx(self, value):
   → gui_dispatcher.submit(...) 将 apply 请求入队
   → hook.py 主线程入口 → SyncRegistry.apply(...)
   → json.loads → obj.from_dict → setattr(cheat_option, 'xxx', True)
-  → 下一帧 hook 函数读取 cheat_option.xxx，执行对应逻辑
+  → 回读实际值、更新设置文件并发布状态，网页按 revision 合并结果
 ```
 
 ## 如何新增一个一次性动作
@@ -428,7 +449,8 @@ def xxx(self, value):
    后端方法及有序参数转换器。业务方法不处理网络、会话、排队或 JSON 包装。
 2. 页面用 `sendAction('actionName', { argument: value })` 发送数据，不拼接 Python。
    如需返回数据，业务方法返回可以 JSON 序列化的值，连接模块读取结果的 `value`。
-3. 挂钩操作只写在 `hook.py`；业务方法由现有入口在主线程直接调用，不添加 `@main_thread`，
+3. 若动作也供面板使用，在对应页面登记中英文控件，通过 `InGameMenu._invoke()` 调用相同的动作名和参数。`_invoke()` 会将返回的 `sync` 消息发布给网页。一次性操作不加入开关设置文件。
+4. 挂钩操作只写在 `hook.py`；业务方法由现有入口在主线程直接调用，不添加 `@main_thread`，
    不通过 `__wrapped__` 绕过调度。主线程脚本可直接调用 `cheat_actions` 或 `placer`。
 
 回归检查：`python -m unittest discover -s tests` 和 `node --test tests/test_gui.js`。

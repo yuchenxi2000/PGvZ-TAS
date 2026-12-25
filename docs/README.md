@@ -4,7 +4,7 @@
 
 | 文件夹 | 内容 |
 |---|---|
-| [mod/user-guide/](mod/user-guide/) | 修改器安装、使用、快捷键配置和脚本编写。 |
+| [mod/user-guide/](mod/user-guide/) | [安装与故障排查](mod/user-guide/install.md)、[游戏内分页](mod/user-guide/install.md#游戏内分页)、[开关设置](mod/user-guide/install.md#开关设置)、快捷键配置和脚本编写。 |
 | [mod/internals/](mod/internals/) | [游戏内修改器与网页同步](mod/internals/cheat-gui-protocol.md#游戏内修改器与网页同步)、[波次时间操作](mod/internals/wave-timing.md)、[植物与僵尸无敌](mod/internals/combat-invincibility.md)、输入适配、TAS 存读档、[发布打包](mod/internals/release-packaging.md)及故障修复的内部实现。 |
 | [game-mechanics/plants/](game-mechanics/plants/) | 植物攻击、冷却、特殊能力及种植规则。 |
 | [game-mechanics/zombies/](game-mechanics/zombies/) | 僵尸行为、特殊能力、类型表示及[隐形僵尸的绘制](game-mechanics/zombies/invisible-zombie-rendering.md)。 |

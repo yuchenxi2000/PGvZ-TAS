@@ -16,7 +16,7 @@
 
 | 原版控件 | 游戏内修改器入口 |
 | --- | --- |
-| 自动收集资源、无冷却种植、房主无敌、后台运行 | 第 1 页「常用修改」。安卓沿用平台适配，隐藏不起作用的「后台运行」。 |
+| 自动收集资源、无冷却种植、房主无敌、后台运行 | 第 1 页「常用修改」。安卓将「后台运行」换为「去除立绘遮挡」。 |
 | 速度控制 `0.25×`、`0.5×`、`1×` | 第 6 页「关卡与速度」的全局速度。另有独立的关卡速度快捷档。 |
 | 跳关功能、直接过关 | 第 6 页「直接过关」。原版圆形按钮只负责启用过关按钮，修改器直接提供过关操作，沿用自身的关卡结算逻辑。 |
 | 放大模式 | 第 3 页「场地放置」的轻松放置模式中选择「放大模式」。 |
@@ -46,7 +46,9 @@ PGvZ 1.4.5 的空格键和战斗暂停按钮切换 `Board.mManualPaused`。`Boar
 
 通过 `DynamicHookGen.On.Lawn.Coin.Update` 挂钩每个掉落物的更新。先执行原方法，再检查掉落物是否属于某个 `Board`、类型是否在收集名单内、是否尚未进入收集状态。满足条件就调用 `PlayCollectSound()` 和 `Collect()`，走游戏原有的收集动画、入账或物品领取流程。名单包括四种阳光（`Sun`、`Smallsun`、`Largesun`、`Tinysun`）、银币、金币、钻石、植物礼盒和巧克力。冒险首周目第 1 关还会更新收集提示。
 
-切换时同步写入 `PlayerInfo.mCoinAutoCollect` 并保存玩家配置。加载玩家资料时，由 `LawnApp.mPlayerInfo` 的 setter 恢复开关和钩子。
+原版切换时写入 `PlayerInfo.mCoinAutoCollect` 并保存玩家配置。加载玩家资料时，`LawnApp.mPlayerInfo` 的 setter 尝试恢复原生钩子。
+
+加载 PGvZ-TAS 后，模组卸下原生自动收集钩子，阻止切换玩家时重新启用。第 1 页及网页的「自动收集」共同控制 `auto_collector`，其开关写入[修改器设置文件](../../mod/internals/cheat-gui-protocol.md#修改器设置文件)。
 
 ## 无冷却种植
 
@@ -66,11 +68,13 @@ PGvZ 1.4.5 的空格键和战斗暂停按钮切换 `Board.mManualPaused`。`Boar
 
 该钩子也拦截没有具体僵尸的 `ZombiesWon(null)` 调用。例如僵尸水族馆僵尸耗尽或玉米轮盘达到失败条件时，这次判负会被跳过，调用前已经发生的玩法状态变化仍然有效。
 
+PGvZ-TAS 加载时关闭原生房主无敌钩子，改由 `Board__ZombiesWon` 读取 `cheat_option.wontLose` 执行上述判负拦截。
+
 ## 后台运行
 
 修改 `Main.RunWhenLocked`。窗口失活时，`Main.Update()` 仍可调用 `UpdateApp()`，`LawnApp.LostFocus()` 也会跳过自动打开暂停对话框。输入仍只在窗口激活时处理。该开关能覆盖游戏自己的失焦检查，实际运行仍取决于系统是否继续调度游戏更新。
 
-切换时同步写入 `PlayerInfo.mRunWhileLocked` 并保存玩家配置，加载玩家资料时恢复。
+原版菜单切换时写入 `PlayerInfo.mRunWhileLocked` 并保存玩家配置。模组在 `CheatOption.runBackground` 中设置 `Main.RunWhenLocked`，窗口失焦时再应用一次，避免切换玩家后丢失设置。
 
 PGvZ-TAS 单独处理[窗口焦点与音频](window-focus-audio.md)。开启「后台运行」后，游戏在失焦期间继续更新并照常播放音乐和音效。
 

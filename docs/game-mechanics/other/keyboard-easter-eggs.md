@@ -20,9 +20,9 @@
 
 ## 修改器入口
 
-网页“关卡与显示”的“彩蛋”卡片可直接切换六种效果。雏菊、跳舞和糖果无需达到智慧树高度。关卡内调用原生 `Board.Set*Mode()`，主菜单直接设置新关卡会读取的 `LawnApp` 模式。关闭割草机外观时，修改器还将现有普通草坪割草机的动画恢复为 `anim_normal`，因为原生 `EnableSuperMower(false)` 仍会设置 `anim_tricked`。
+游戏内第 5 页「显示与彩蛋」和网页「关卡与显示」的「彩蛋」卡片都可直接切换六种效果。雏菊、跳舞和糖果无需达到智慧树高度。关卡内调用原生 `Board.Set*Mode()`，主菜单直接设置新关卡会读取的 `LawnApp` 模式。关闭割草机外观时，修改器还将现有普通草坪割草机的动画恢复为 `anim_normal`，因为原生 `EnableSuperMower(false)` 仍会设置 `anim_tricked`。
 
-六个开关同时影响当前关卡和此游戏进程中新建的关卡。修改器加载后，继续旧存档或 TAS 读档会在原生读取成功后，将当前 `cheat_option` 中的全局彩蛋设置应用到该局。主菜单和关卡里的键盘口令通过游戏原生的 `LawnApp` 字段同步更新 `cheat_option`，已连接的网页也会同步刷新彩蛋开关。
+六个开关同时影响当前关卡和此游戏进程中新建的关卡。修改器加载后，继续旧存档或 TAS 读档会在原生读取成功后，将当前 `cheat_option` 中的全局彩蛋设置应用到该局。主菜单和关卡里的键盘口令通过游戏原生的 `LawnApp` 字段同步更新 `cheat_option`，面板和已连接的网页都会显示实际状态。即使没有打开网页，键盘口令造成的开关变化也会写入[修改器设置文件](../../mod/internals/cheat-gui-protocol.md#修改器设置文件)，重启游戏时自动恢复。彩蛋音效只播放一次。
 
 点击 `↑ ↑ ↓ ↓ ← → ← → B A` 按钮会调用与原生口令相同的 `LawnApp.PlayFoley(FoleyType.Drop)`。该 Foley 映射到 `SOUND_TAP2`，1.4.3 安装目录的资源是 `Content/sounds/tap2.xnb`，时长约 0.53 秒，取消手持卡片时也会用到。`mMuteSoundsForCutscene` 开启时，`LawnApp.PlayFoley()` 会跳过播放。
 

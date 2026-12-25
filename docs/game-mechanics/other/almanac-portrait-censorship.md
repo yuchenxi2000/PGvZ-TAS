@@ -16,8 +16,8 @@
 
 ## 修改器接入
 
-手机网页「常用修改」中的「去除立绘遮挡」对应 `CheatOption.disableTachieCensor`，默认开启。
-桌面端原生没有这层遮挡，网页隐藏该选项。修改器直接挂钩 `LawnApp.ShouldCensorTachie()`。
+安卓游戏内第 1 页和手机网页「常用修改」中的「去除立绘遮挡」对应 `CheatOption.disableTachieCensor`，默认开启。
+桌面端原生没有这层遮挡，面板和网页均隐藏该选项。修改器直接挂钩 `LawnApp.ShouldCensorTachie()`。
 开启时返回 `false`，关闭时沿用原方法。补丁在创建立绘时设置，因此切换后需要关闭并重新打开立绘。
 该钩子已有游戏内验证记录。
 

@@ -179,7 +179,7 @@ SeedPacket.MouseDown / Coin.MouseDown
 ### 4.3 GUI 当前不能表达组合值
 
 `gui/js/data.js` 的 `seedTypes` 只列普通植物和旧式 15 张我是僵尸卡，没有
-“flag + `ZombieType`”组合项。网页中的场地放置、改卡槽、罐子和掉落物按钮都生成
+“flag + `ZombieType`”组合项。游戏内第 3 页和网页共用此列表。场地放置、改卡槽、罐子和掉落物操作均按枚举名解析为
 `Lawn.SeedType.<枚举成员>`，因此仅增加两个 flag 枚举名也只能表示普通僵尸（低位为 0），
 不能表示旗帜、读报等组合类型。
 

@@ -8,36 +8,50 @@ A scripting framework, cheat mod, and TAS tool for PlantGirls vs. Zombies (PGvZ)
 
 ## Quick Start
 
-Download the release ZIP that matches your game version. [Releases](https://github.com/yuchenxi2000/PGvZ-TAS/releases)
+1. Close the game. [Download the ZIP for your game version](https://github.com/yuchenxi2000/PGvZ-TAS/releases) and extract it.
+2. Install the mod for your platform.
+   - **Windows** — Double-click `cp-cheat-mods.bat`.
+   - **Android** — Copy `cheat-gui.py`, `pgvz/`, `pgvztool/` and `gui/` into `/storage/emulated/0/Android/data/net.pvz.pgvz.zbcteam/files/mods`.
+3. Start the game and follow the numbered steps in the screenshot.
 
-**PC**: Run `cp-cheat-mods.bat` for automatic installation, or manually copy `pgvz/`, `pgvztool/`, `gui/`, `cheat-gui.py` into the mods directory.
+① Select the vase at the bottom left of the main menu to open **Options** → ② Check **Enable Cheats** (开启作弊) and select **OK** (确定) → ③ Select the floating green `+` on the left.
 
-**Android**: Copy the above files into the mods directory. (You may need a file manager app such as MT Manager to copy files.)
+![The Options vase, Enable Cheats checkbox and floating plus button on the main menu](docs/mod/user-guide/assets/open-cheat-menu.jpg)
 
-Launch the game, enable cheats in Options, and select the floating `+` to open the in-game panel. Select **Open Web UI** at the top right or visit the default address `http://localhost:58080` in your browser.
+For terrain editing or Python debugging, select **Open Web UI** at the top right or visit `http://localhost:58080` on the same device. Wait for “Ready” in the header.
 
-Mods directory location:
+[Manual installation and troubleshooting (Chinese)](docs/mod/user-guide/install.md)
 
-| Platform | Path |
+## In-game panel
+
+Use **Prev** and **Next** to turn pages. Select **English** or **中文** to change the panel language. The game restores your switches, panel language and last page at startup.
+
+Opening the panel pauses combat. **Minimize** restores the previous pause state. Zen Garden and the Tree of Wisdom continue running.
+
+| Page | Main controls |
 |---|---|
-| PC | `C:\Users\{username}\AppData\Roaming\ZBC\PlantGirlsVsZombies\mods` |
-| Android | `/storage/emulated/0/Android/data/net.pvz.pgvz.zbcteam/files/mods` |
+| 1 · Essentials | Resources, progress, planting, combat and tools |
+| 2 · Abilities | Plant and zombie abilities, game modes and TAS |
+| 3 · Placement | Seed slots, plants, zombies, items, drops and Easy Place |
+| 4 · Cleanup & Tools | Clear selected cells or the whole board, manage mowers |
+| 5 · Display & Extras | Weather, visibility, timers, health bars and Easter eggs |
+| 6 · Stage & Speed | Levels, saves, music, global speed and level speed |
+| 7 · Zombie Spawns | Natural or forced spawns, wave list and refill |
+| 8 · Lineups | Presets, reading and applying lineup codes |
 
-Replace `{username}` with your Windows account folder name under `C:\Users`. `AppData` is hidden by default. Paste the full path into File Explorer’s address bar to open it.
+## Common tasks
 
-Wait for “Ready” in the header before using the regular controls. [Installation and troubleshooting (Chinese)](docs/mod/user-guide/install.md)
+- **Plant without cost or cooldown.** Enable both **Free Plants** and **No Cooldown** on page 1.
+- **Slow only the current level.** On page 6, set Global to `1×` and Board to `0.25×`.
+- **Easy Place.** Enable it on page 3, choose a mode and an object, then minimize the panel and select the Easy Place icon. On desktop, left-click to place and right-click to exit. On Android, tap to place and tap the icon again to exit.
+- **TAS.** Enable TAS on page 2. Use Save to create a save point, Undo to go back, Redo to go forward and Adv to advance one frame.
+- **Lineup codes.** Use page 8 to edit codes. On Android, use the web UI to copy and paste them.
 
-## Cheat Mod & TAS Tool
+[Customize keybinds (Chinese)](docs/mod/user-guide/keybinds.md)
 
-- **Common cheats**: Free plants, plant anywhere, plant/zombie invincibility, stop spawning, and dozens more toggles
-- **Item placement**: Select plant/zombie/item types and properties in the web UI, then click to place them on the field
-- **Easy Place**: In the Board tab, turn on “Enable Easy Place” and choose an “Easy Place Mode.” Click the Easy Place button in-game. Its icon shows the current mode and selected object. In the desktop layout, the button sits to the left of the horizontal seed bank. In the mobile layout, it usually sits between the sun counter and the progress meter, or between the meter and the menu when both the shovel and glove are visible. On PC, left-click to place and right-click to exit. On Android, tap the board to place and tap the Easy Place button again to exit. Use Portal mode to move portals.
-- **TAS tool**: In Basics, turn on “Enable TAS” in “Common Cheats.” The bottom-right corner shows Save, Undo (save the current state first if playing live), Redo, Adv (advance one frame and pause), and in-game time (`t`).
-- **Custom keybinds**: Rebind seed packet selection, shovel, glove, trashcan, quick place, TAS actions, pause and other keys. Common non-English input methods are supported. See [docs/mod/user-guide/keybinds.md](docs/mod/user-guide/keybinds.md)
+The taco in the screenshot marks Easy Place. Its icon changes with the mode and selected object.
 
-The screenshot shows how to use Easy Place and the TAS tools. The taco is a placeholder in the screenshot. In-game, the Easy Place icon changes with the placement mode and selected object.
-
-![How to use Easy Place and the TAS tools](docs/mod/user-guide/assets/PGvZTool_tips1.jpg)
+![Easy Place icon and TAS controls at the bottom right of the board](docs/mod/user-guide/assets/easy-place-and-tas.jpg)
 
 ## Scripting
 
