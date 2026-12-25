@@ -13,6 +13,10 @@
 - 「无冷却种植」改用游戏原生逻辑，开启时刷新正在冷却的卡片，保留阳光、升级前置和封印检查。免除阳光消耗请单独勾选「植物免费」。
 - 移除原版作弊菜单与网页之间的复选框和速度标签同步。游戏内修改器仍与网页共享状态，面板加载或刷新失败时收回悬浮「+」，再次点击即可重试。
 
+### 修复
+
+- 修复 macOS 重构版点击悬浮 `+` 后无法展开游戏内修改器的问题。
+
 ### 文档
 
 - 补充 1.4.5 的[作弊菜单展开与滚动点击逻辑](docs/game-mechanics/other/built-in-cheat-menu.md#悬浮窗与控件事件)、[修改器输入框](docs/mod/internals/keyboard-input.md#修改器输入框)和 [PC 版 Python 脚本与 DLL 的加载顺序](docs/mod/internals/startup-board-static-initialization.md#游戏的实际启动顺序)。

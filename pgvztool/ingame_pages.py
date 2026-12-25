@@ -167,7 +167,8 @@ _catalog = None
 def catalog():
     global _catalog
     if _catalog is None:
-        path = Path(__file__).resolve().parents[1] / 'gui' / 'js' / 'data.js'
+        # macOS 版 IronPython 缺少 resolve() 依赖的 os.readlink，直接按 mods 目录布局定位。
+        path = Path(__file__).parents[1] / 'gui' / 'js' / 'data.js'
         with open(str(path), encoding='utf-8') as stream:
             source = stream.read()
         data = json.loads(source.split('window.PGvZData = ', 1)[1].strip().rstrip(';'))

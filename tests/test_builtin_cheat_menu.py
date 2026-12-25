@@ -6,11 +6,20 @@ import runpy
 import tempfile
 import types
 import unittest
-from unittest.mock import MagicMock, Mock
+from unittest.mock import MagicMock, Mock, patch
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 NS = types.SimpleNamespace
+
+
+class MenuCatalogTests(unittest.TestCase):
+    def test_load_without_readlink_on_ironpython(self):
+        pages = runpy.run_path(str(ROOT / 'pgvztool/ingame_pages.py'))
+        with patch.object(pathlib.Path, 'resolve', side_effect=AttributeError('readlink')):
+            catalog = pages['catalog']()
+        self.assertTrue(catalog['mode'])
+        self.assertTrue(catalog['pool'])
 
 
 class BuiltinCheatMenuTests(unittest.TestCase):
