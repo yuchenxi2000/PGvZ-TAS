@@ -1,11 +1,11 @@
-"""在游戏主线程读写修改器开关，独立于原生玩家和关卡存档。"""
+"""在游戏主线程读写修改器开关、页面和语言，独立于原生玩家和关卡存档。"""
 import json
 from pathlib import Path
 
 import Sexy
 from System.IO import Directory, File
 
-from .ingame_pages import PLACER_FLAGS
+from .ingame_pages import PAGE_KEYS, PLACER_FLAGS
 
 
 class SwitchSettings:
@@ -16,6 +16,7 @@ class SwitchSettings:
         self._path = None
         self._dirty = False
         self.loaded = False
+        self.panel = {}
 
     def load(self):
         if self.loaded:
@@ -48,6 +49,12 @@ class SwitchSettings:
                         values[key] = getattr(obj, key)
                     except Exception as error:
                         self._log('restore {}.{}'.format(group, key), error)
+            panel = saved.get('panel')
+            if isinstance(panel, dict):
+                if panel.get('language') in ('zh', 'en'):
+                    self.panel['language'] = panel['language']
+                if panel.get('page') in PAGE_KEYS:
+                    self.panel['page'] = panel['page']
         except Exception as error:
             self._log('load', error)
 
@@ -65,13 +72,26 @@ class SwitchSettings:
                 if values[key] != value:
                     values[key] = value
                     self._dirty = True
-        if not touched or not self._dirty:
-            return
+        if touched and self._dirty:
+            self._save()
+
+    def set_panel(self, *, page=None, language=None):
+        if page is not None:
+            self.panel['page'] = page
+        if language is not None:
+            self.panel['language'] = language
+        self._dirty = True
+        self._save()
+
+    def _save(self):
         temp = str(self._path) + '.tmp'
         try:
             Directory.CreateDirectory(str(self._path.parent))
+            data = dict(self._values)
+            if self.panel:
+                data['panel'] = self.panel
             with open(temp, 'w', encoding='utf-8') as stream:
-                json.dump(self._values, stream, indent=2, sort_keys=True)
+                json.dump(data, stream, indent=2, sort_keys=True)
             # 同游戏的 WriteBufferNewToFile，文件关闭后在同一目录替换。
             File.Move(temp, str(self._path), True)
             self._dirty = False

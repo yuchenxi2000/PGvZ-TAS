@@ -13,7 +13,7 @@ PGvZTool v{{MOD_VERSION}} for PGvZ v{{GAME_VERSION}}
 1. 解压本压缩包。
 2. 双击运行 cp-cheat-mods.bat。
 3. 启动游戏。
-4. 在主界面点击「修改器」，或在浏览器中打开 http://localhost:58080。
+4. 在选项中勾选「开启作弊」后点悬浮 +，或在浏览器中打开 http://localhost:58080。
 
 方法二：手动安装
 1. 打开 mods 目录：
@@ -26,7 +26,7 @@ PGvZTool v{{MOD_VERSION}} for PGvZ v{{GAME_VERSION}}
    pgvztool\
    gui\
 4. 启动游戏。
-5. 在主界面点击「修改器」，或在浏览器中打开 http://localhost:58080。
+5. 在选项中勾选「开启作弊」后点悬浮 +，或在浏览器中打开 http://localhost:58080。
 
 ===== 安卓安装 =====
 
@@ -39,13 +39,13 @@ PGvZTool v{{MOD_VERSION}} for PGvZ v{{GAME_VERSION}}
    pgvz\
    pgvztool\
    gui\
-5. 启动游戏后，在主界面点击「修改器」，或在浏览器中打开 http://localhost:58080。
+5. 启动游戏，在选项中勾选「开启作弊」后点悬浮 +，或在浏览器中打开 http://localhost:58080。
 
 ===== 使用提示 =====
 
-在游戏选项中勾选「开启作弊」，点悬浮 + 即可打开游戏内修改器。底部两键循环切换八页，重启后仍保留上次页码。地形和调试请使用网页。
+在游戏选项中勾选「开启作弊」，点悬浮 + 即可打开游戏内修改器。左上角显示修改器版本，点右上角「打开网页端」可在浏览器中使用地形和调试功能。底部两键循环切换八页，重启后仍保留上次页码。
 
-电脑和手机都会在启动游戏时自动恢复开关。设置保存在 mods 上一级目录下的 docs/userdata/pgvztool-settings.json，同一目录的玩家共用。旧版浏览器里的开关不会导入。退出游戏后删除此文件即可重置开关。
+点「最小化」旁的 English 或「中文」可切换面板语言，游戏和网页语言不受影响。开关、面板语言和上次使用的页面统一保存在 mods 上一级目录下的 docs/userdata/pgvztool-settings.json，同一目录的玩家共用。电脑和手机都会在启动时自动恢复设置。旧版浏览器里的开关和旧页码文件不会导入。退出游戏后删除此 JSON 文件即可重置设置。
 
 1. 启动游戏后打开网页，等页眉显示「可操作」再使用普通功能。
 2. 点击「基础」「场地」「关卡与显示」「出怪与布阵」「地形」或「调试」切换功能页。页眉的语言选项可在中文和英文之间切换。
@@ -107,14 +107,15 @@ pause = Enter
 
 ===== 常见问题排查 =====
 
-1. 游戏主界面没有「修改器」按钮
+1. 点击悬浮 + 没有打开游戏内修改器
+   如果没有看到悬浮 +，请在游戏选项中勾选「开启作弊」。
    先确认安装或替换文件后已经完全重启游戏。
    检查游戏版本是否是修改器支持的版本，如果不是请更新游戏至受支持的版本，或者下载支持该游戏版本的修改器。
    检查 mods 目录下是否缺少文件，对比该目录下的 cheat-gui.py、pgvz/、pgvztool/ 和 gui/ 是否和发布包中的对应文件一致。
 
 2. 打不开修改器网页
    确认游戏正在运行，安装或替换文件后已经完全重启游戏。
-   在游戏主界面点击「修改器」打开实际端口。手动输入时，使用 http://localhost: 加上当前端口，默认是 58080。
+   点击游戏内面板右上角「打开网页端」。如需手动输入，使用面板底部显示的地址。
    PC 上如果在 mods 同级的 user_config.json 中看到了 "ironpython_enabled": false，请改为 true 后重启。未设置时，游戏默认启用 IronPython。
    确认 mods 文件夹顶层存在且只存在一个作为入口使用的 cheat-gui.py；备份文件不要保留 .py 扩展名。
    Android 应使用同一台手机内的浏览器访问；PC 用户也应使用本机浏览器访问。
@@ -192,7 +193,7 @@ Option 1: automatic install
 1. Extract this archive.
 2. Double-click cp-cheat-mods.bat.
 3. Start the game.
-4. Click 「修改器」 on the main menu or open http://localhost:58080 in your browser.
+4. Enable cheats in Options and click the floating +, or open http://localhost:58080 in your browser.
 
 Option 2: manual install
 1. Open the mods folder:
@@ -205,7 +206,7 @@ Option 2: manual install
    pgvztool\
    gui\
 4. Start the game.
-5. Click 「修改器」 on the main menu or open http://localhost:58080 in your browser.
+5. Enable cheats in Options and click the floating +, or open http://localhost:58080 in your browser.
 
 ===== Android Installation =====
 
@@ -218,13 +219,13 @@ Option 2: manual install
    pgvz\
    pgvztool\
    gui\
-5. Start the game, then tap 「修改器」 on the main menu or open http://localhost:58080 in your browser.
+5. Start the game, enable cheats in Options and tap the floating +, or open http://localhost:58080 in your browser.
 
 ===== Usage Notes =====
 
-Enable cheats in the game options and click the floating + to open the in-game panel. Prev and Next cycle through eight pages. The panel remembers your page across restarts. Terrain and Debug remain available in the web console.
+Enable cheats in the game options and click the floating + to open the in-game panel. The mod version appears at the top left. Click Open Web UI at the top right to access Terrain and Debug in your browser. Prev and Next cycle through eight pages. The panel remembers your page across restarts.
 
-On desktop and mobile, the game restores switches at startup. All profiles in the same save folder share docs/userdata/pgvztool-settings.json under the parent folder of mods. Old browser settings are ignored. To reset switches, exit the game and delete this file.
+Click English or 中文 next to Minimize to switch the panel language independently of the game and web console. Switches, panel language and the last page are restored at startup on desktop and mobile. All profiles in the same save folder share docs/userdata/pgvztool-settings.json under the parent folder of mods. Old browser settings and the old page file are ignored. To reset these settings, exit the game and delete the JSON file.
 
 1. Start the game, open the web console, and wait for the header to show “Ready” before using regular controls.
 2. Use the Basics, Board, Stage & Display, Spawns & Lineup, Terrain, or Debug tab to switch features. The language selector in the header switches between Chinese and English.
@@ -286,14 +287,15 @@ Project source: https://github.com/yuchenxi2000/PGvZ-TAS
 
 ===== Troubleshooting =====
 
-1. The 「修改器」 button is missing from the main menu
+1. The floating + does not open the in-game panel
+   If the floating + is missing, enable cheats in Options.
    Make sure you fully restarted the game after installing or replacing files.
    Check that the mod supports your game version. If needed, update the game to a supported version or download a mod release that supports your version.
    Check for missing files in mods by comparing cheat-gui.py, pgvz/, pgvztool/, and gui/ with their counterparts in the release package.
 
 2. Cannot open the modifier page
    Make sure the game is running and was fully restarted after installation or file replacement.
-   Click 「修改器」 on the game’s main menu to open the page on the active port. For manual access, use http://localhost:<port> with the current port. The default is 58080.
+   Select Open Web UI at the top right of the in-game panel. For manual access, use the address shown at the bottom of the panel.
    On PC, if user_config.json next to mods contains "ironpython_enabled": false, change it to true and restart the game. The game enables IronPython by default when the setting is absent.
    Make sure there is exactly one active cheat-gui.py entry in the top level of the mods folder. A backup must not retain the .py extension.
    On Android, use a browser on the same phone. On PC, use a browser on the same computer.

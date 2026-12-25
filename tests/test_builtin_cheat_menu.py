@@ -95,6 +95,7 @@ class Widget:
     def __init__(self, *args):
         self.mParent = None
         self.mVisible = True
+        self.mX = self.mY = self.mWidth = self.mHeight = 0
 
     def Resize(self, x, y, width, height):
         self.mX, self.mY, self.mWidth, self.mHeight = x, y, width, height
@@ -114,10 +115,19 @@ class Widget:
     def SetLabel(self, label):
         self.mLabel = label
 
+    def SetFont(self, font):
+        self.mFont = font
+
     def SetColor(self, *args):
         pass
 
     MarkDirty = GotFocus = LostFocus = RemovedFromManager = TouchEnded = SetColor
+
+
+class Label(Widget):
+    def __init__(self, text, font, color):
+        super().__init__()
+        self.mText = text
 
 
 class InGameMenuTests(unittest.TestCase):
@@ -130,20 +140,27 @@ class InGameMenuTests(unittest.TestCase):
         self.options = NS()
         self.dispatcher = Mock()
         self.sync = Mock()
+        self.sync.settings.panel = {}
+        self.sync.settings.set_panel.side_effect = self.sync.settings.panel.update
         self.app = NS(mBoard=None, mGameScene='Menu', mGameMode='Adventure', applicationStoragePath=self.tmp.name)
         self.keys = NS(Return=13, Escape=27, Tab=9, Back=8, Delete=46, Left=37, Right=39, Home=36, End=35)
         lawn = NS(NewLawnButton=Widget, GameButton=NS(MakeButton=Widget), GameScenes=NS(Playing='Playing'),
+                  Label=Label, LawnApp=NS(OpenUrl=Mock()),
                   GameMode=NS(ChallengeZenGarden='Garden', TreeOfWisdom='Tree', Intro='Intro', Upsell='Upsell'))
-        sexy = Mock(Widget=Widget, IMECompatibleWidget=Widget, ButtonListener=type('Listener', (), {}),
+        sexy = Mock(Widget=Widget, HyperlinkWidget=Widget, IMECompatibleWidget=Widget, ButtonListener=type('Listener', (), {}),
                     KeyCode=self.keys, GlobalStaticVars=NS(gLawnApp=self.app, gSexyAppBase=self.app))
         sexy.Constants.Language = sexy.Constants.LanguageIndex.zh_cn
-        sexy.Resources.FONT_DWARVENTODCRAFT15 = sexy.Resources.FONT_DWARVENTODCRAFT12 = NS(StringWidth=len)
+        sexy.Resources.FONT_DWARVENTODCRAFT15 = NS(
+            StringWidth=lambda s: sum(14 if c.isascii() else 21 for c in s), GetHeight=lambda: 30)
+        sexy.Resources.FONT_DWARVENTODCRAFT12 = NS(
+            StringWidth=lambda s: sum(11 if c.isascii() else 17 for c in s), GetHeight=lambda: 24)
         catalog = self.pages.catalog()
         self.placer = NS(**{name: catalog[name][0][0] for name in self.pages.PLACER_LISTS},
                          **{name: False for name in self.pages.PLACER_FLAGS})
         self.placer.to_dict = lambda fields: {k: getattr(self.placer, k) for k in fields}
         self.speed = {'global': dict(numerator=1, denominator=1), 'board': None}
-        self.scope = dict(Lawn=lawn, Sexy=sexy, pages=self.pages, cheat_option=self.options, sys=NS(platform='win32'),
+        self.scope = dict(Lawn=lawn, Sexy=sexy, pages=self.pages, cheat_option=self.options,
+                          sys=NS(platform='win32', modules={}), MOD_VERSION='1.2.3',
                           weather=NS(enabled=False, rain=False, storm=False), placer=self.placer,
                           speed_control=NS(current=lambda: self.speed), zombie_waves=Mock(),
                           gui_dispatcher=self.dispatcher, sync_reg=self.sync,
@@ -169,7 +186,7 @@ class InGameMenuTests(unittest.TestCase):
         self.home.refresh(self.dialog)
 
     def go(self, page):
-        self.scope['_memory'].index = page
+        self.home.page_index = page
         self.home.close_popup()
 
     def press(self, key):
@@ -269,6 +286,15 @@ class InGameMenuTests(unittest.TestCase):
         self.press('#freePlant')
         self.sync.set_local_state.assert_called_once_with('cheat', 'freePlant', False)
 
+    def test_page_order_and_saved_page_after_reordering(self):
+        order = ('common', 'traits', 'place', 'tools', 'display', 'stage', 'spawn', 'lineup')
+        for index, key in enumerate(order):
+            self.assertEqual(self.home.page, key)
+            self.assertTrue(self.dialog.mDialogHeader.endswith('{}/8'.format(index + 1)))
+            self.assertEqual(self.sync.settings.panel.get('page', 'common'), key)
+            self.home.ButtonDepress(self.scope['_NEXT'])
+        self.assertEqual(self.home.page, 'common')
+
     def test_wrap_remember_and_restore_focus(self):
         self.home.ButtonDepress(self.scope['_PREV'])
         self.assertEqual(self.home.page, 'lineup')
@@ -281,11 +307,118 @@ class InGameMenuTests(unittest.TestCase):
         self.dialog.AddWidget(self.scroll)
         self.home.refresh(self.dialog)
         self.assertEqual(self.home.page, 'lineup')
-        self.assertEqual(self.pages.PageMemory(self.tmp.name).index, 7)
+        self.assertEqual(self.sync.settings.panel['page'], 'lineup')
         self.home.ButtonDepress(self.scope['_NEXT'])
         self.assertEqual(self.home.page, 'common')
-        self.scope['_memory'].path.write_text('unknown')
-        self.assertEqual(self.pages.PageMemory(self.tmp.name).index, 0)
+        self.assertEqual(self.sync.settings.panel['page'], 'common')
+
+    def test_header_version_layout_and_minimize(self):
+        label, = self.home.version_labels
+        self.assertEqual(label.mText, 'v1.2.3')
+        self.assertFalse(label.mMouseVisible)
+        self.assertEqual(label.mY, 58)
+        self.dialog.RemoveWidget(self.scroll)
+        self.home.refresh(self.dialog)
+        self.assertIsNone(label.mParent)
+        self.assertIsNone(self.home.web_link.mParent)
+        self.dialog.AddWidget(self.scroll)
+        self.home.refresh(self.dialog)
+        self.assertIs(label.mParent, self.dialog)
+        self.assertIs(self.home.web_link.mParent, self.dialog)
+        self.scope['MOD_VERSION'] = '1.2.3-nightly.20261225T125148Z'
+        self.android_menu()
+        self.assertEqual([w.mText for w in self.home.version_labels], ['v1.2.3-nightly', '20261225T125148Z'])
+        for width, height in ((800, 500), (1000, 600)):
+            self.wm.mWidth, self.wm.mHeight = width, height
+            self.home.refresh(self.dialog)
+            for widget in self.home.version_labels + [self.home.web_link]:
+                self.assertLessEqual(widget.mY + widget.mHeight, self.home.mY)
+            for label in self.home.version_labels:
+                self.assertLessEqual(label.mScale * self.home.compact.GetHeight(), label.mHeight)
+                self.assertLessEqual(label.mScale * self.home.compact.StringWidth(label.mText), label.mWidth)
+            link = self.home.web_link
+            self.assertEqual(link.mX + link.mWidth, self.home.mX + self.home.mWidth)
+            self.assertIs(link.mFont, self.home.compact)
+            self.assertEqual((link.mY, link.mHeight), (52, 34))
+
+    def test_open_web_uses_current_server_port_and_preserves_panel(self):
+        board = self.start_board()
+        self.home.refresh(self.dialog)
+        self.press('?resource')
+        link = self.home.web_link
+        self.assertEqual((link.mLabel, link.mWidth), ('打开网页端', 85))
+        right = link.mX + link.mWidth
+        launch = self.scope['Lawn'].LawnApp.OpenUrl
+        self.home.ButtonDepress(self.scope['_OPEN_WEB'])
+        launch.assert_not_called()
+        self.assertIn('未启动', self.home.status)
+        self.home.ButtonDepress(self.scope['_LANGUAGE'])
+        self.assertEqual((link.mLabel, link.mWidth), ('Open Web UI', 121))
+        self.assertEqual(link.mX + link.mWidth, right)
+        server = self.scope['sys'].modules['_pgvz_gui_http'] = NS(bound_port=58083)
+        for port in (58083, 58080):
+            server.bound_port = port
+            self.home.ButtonDepress(self.scope['_OPEN_WEB'])
+            launch.assert_called_with('http://localhost:{}'.format(port))
+        self.assertEqual(launch.call_count, 2)
+        self.assertEqual(self.home.popup, 'resource')
+        self.assertTrue(board.mManualPaused)
+        self.assertIs(self.home.mParent, self.dialog)
+
+    def test_language_switch_updates_footer_and_picker_without_changing_drafts(self):
+        self.assertEqual(self.home.language_button.mLabel, 'English')
+        self.go(2)
+        self.press('?seedType')
+        self.entry.insert('Sunflower')
+        self.home.ButtonDepress(self.scope['_LANGUAGE'])
+        self.assertEqual(self.dialog.mDialogHeader, 'Placement   3/8')
+        self.assertEqual(self.home.popup, 'seedType')
+        self.assertEqual((self.entry.text, self.entry.hint), ('Sunflower', 'Filter by name'))
+        buttons = {key: button.mLabel for button, key, _ in self.home.cells}
+        self.assertEqual(buttons['pick=0'], 'Sunflower')
+        self.assertEqual(buttons['close'], 'Back')
+        self.assertEqual([w.mLabel for w in (self.home.prev, self.home.next, self.home.language_button,
+                                             self.home.back)], ['Prev', 'Next', '中文', 'Minimize'])
+        self.assertEqual(self.sync.settings.panel, {'page': 'place', 'language': 'en'})
+        self.home.ButtonDepress(self.scope['_LANGUAGE'])
+        self.assertEqual(self.entry.hint, '输入名称筛选')
+        self.assertEqual(self.home.back.mLabel, '最小化')
+        self.assertEqual(self.sync.settings.panel['language'], 'zh')
+        self.sync.set_local_state.assert_not_called()
+        self.dispatcher.invoke_action.assert_not_called()
+
+    def test_language_persists_when_panel_is_recreated_and_keeps_page(self):
+        self.home.ButtonDepress(self.scope['_LANGUAGE'])
+        self.home.ButtonDepress(self.scope['_NEXT'])
+        self.android_menu()
+        self.assertEqual(self.dialog.mDialogHeader, 'Abilities   2/8')
+        self.assertEqual(self.home.language_button.mLabel, '中文')
+        for width, height in ((800, 500), (1000, 600)):
+            self.wm.mWidth, self.wm.mHeight = width, height
+            self.home.refresh(self.dialog)
+            self.assertLess(self.home.next.mX + self.home.next.mWidth, self.home.language_button.mX)
+            self.assertLess(self.home.mX + self.home.language_button.mX + self.home.language_button.mWidth,
+                            self.home.back.mX)
+        self.home.ButtonDepress(self.scope['_LANGUAGE'])
+        self.assertEqual(self.dialog.mDialogHeader, '特性与玩法   2/8')
+
+    def test_header_drag_at_same_position_restores_minimize_button(self):
+        back = self.home.back
+        menu = self.dialog
+        self.press('?resource')
+        for width, height in ((1000, 600), (800, 500)):
+            self.wm.mWidth, self.wm.mHeight = width, height
+            self.home.refresh(menu)
+            expected = (back.mX, back.mY, back.mWidth, back.mHeight)
+            # 原生 Move 即使没有位移，也会通过 ZBCheatDialog.Resize 重排最小化按钮。
+            back.Resize(95, menu.mHeight - 70, menu.mWidth - 200, 45)
+            with patch.object(self.home, 'build') as build, patch.object(back, 'Resize', wraps=back.Resize) as resize:
+                self.home.refresh(menu)
+                self.assertEqual((back.mX, back.mY, back.mWidth, back.mHeight), expected)
+                self.home.refresh(menu)
+                resize.assert_called_once_with(*expected)
+                build.assert_not_called()
+            self.assertEqual(self.home.popup, 'resource')
 
     def test_digit_editing_and_delete_does_not_minimize(self):
         self.wm.SetFocus(self.entry)
@@ -456,7 +589,7 @@ class InGameMenuTests(unittest.TestCase):
         self.dispatcher.invoke_action.assert_called_with('setSun', {'value': 2147483647})
 
     def test_search_and_placement(self):
-        self.go(4)
+        self.go(2)
         self.press('?seedType')
         self.entry.insert('Sunflower')
         self.assertEqual(self.home.matches[0][0], 'Sunflower')
@@ -471,7 +604,7 @@ class InGameMenuTests(unittest.TestCase):
         self.home.inputs[0].set_text('801')
         self.press('dropCoin')
         self.assertIn('800', self.home.status)
-        self.go(5)
+        self.go(3)
         self.press('removeSelected')
         self.dispatcher.invoke_action.assert_called_with('removeGridItems', dict(
             row=2, col=-1, gridItemType=self.placer.gridItemType))
@@ -483,7 +616,7 @@ class InGameMenuTests(unittest.TestCase):
         self.go(0)
         common = {key for _, key, _ in self.home.cells}
         self.assertTrue({'#autoCollect', '#noCooldown', '#wontLose', '#runBackground'} <= common)
-        self.go(3)
+        self.go(5)
         stage = {key for _, key, _ in self.home.cells}
         self.assertTrue({'winLevel', 'global=0.25', 'global=0.5', 'global=1'} <= stage)
         self.press('global=0.25')
@@ -502,7 +635,7 @@ class InGameMenuTests(unittest.TestCase):
     def test_speed_and_save_confirmation(self):
         self.app.mBoard = object()
         self.speed['board'] = dict(id=42, numerator=1, denominator=2)
-        self.go(3)
+        self.go(5)
         self.home.inputs[1].insert('2/3')
         result = {'action': 'sync', 'state': {}}
         self.dispatcher.invoke_action.return_value = result

@@ -869,6 +869,26 @@ class GuiDispatcherTests(unittest.TestCase):
         self.registry.release('client-1')
         self.registry.settings = SwitchSettings(self.state, self.flags)
 
+    def test_panel_and_switches_share_one_file_and_ignore_old_page_file(self):
+        self.prepare_settings()
+        old = self.path.parents[2] / 'pgvztool-page.txt'
+        old.write_text('lineup')
+        self.run_tasks()
+        self.assertEqual(self.registry.settings.panel, {})
+        self.assertFalse(self.path.exists())
+        self.registry.set_local_state('cheat', 'freePlant', True)
+        self.registry.settings.set_panel(page='place', language='en')
+        self.registry.settings.set_panel(page='tools')
+        self.registry.set_local_state('placer', 'imitater', True)
+        data = json.loads(self.path.read_text())
+        self.assertEqual(data['panel'], {'page': 'tools', 'language': 'en'})
+        self.assertTrue(data['cheat']['freePlant'])
+        self.assertTrue(data['placer']['imitater'])
+        self.assertEqual(old.read_text(), 'lineup')
+        self.registry.settings = type(self.registry.settings)(self.state, self.flags)
+        self.run_tasks()
+        self.assertEqual(self.registry.settings.panel, data['panel'])
+
     def test_offline_switches_and_web_changes_restore_before_first_connection(self):
         self.prepare_settings()
         self.run_tasks()
@@ -904,10 +924,12 @@ class GuiDispatcherTests(unittest.TestCase):
         self.path.write_text(json.dumps({
             'cheat': {'noCooldown': 'false', 'freePlant': True, 'unknown': True},
             'placer': {'imitater': 1, 'active': False, 'seedType': 'Sunflower'},
+            'panel': {'page': 'unknown', 'language': 'unknown'},
             'speed': {'global': True},
         }))
         self.run_tasks()
         self.assertTrue(self.state.freePlant)
+        self.assertEqual(self.registry.settings.panel, {})
         self.assertFalse(self.state._value)
         self.assertFalse(hasattr(self.state, 'unknown'))
         self.assertTrue(self.flags.active)

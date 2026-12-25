@@ -6,13 +6,14 @@ from pathlib import Path
 PAGES = (
     ('common', '常用修改', 'Essentials'),
     ('traits', '特性与玩法', 'Abilities'),
-    ('display', '显示与彩蛋', 'Display & Extras'),
-    ('stage', '关卡与速度', 'Stage & Speed'),
     ('place', '场地放置', 'Placement'),
     ('tools', '清理与工具', 'Cleanup & Tools'),
+    ('display', '显示与彩蛋', 'Display & Extras'),
+    ('stage', '关卡与速度', 'Stage & Speed'),
     ('spawn', '出怪设置', 'Zombie Spawns'),
     ('lineup', '布阵', 'Lineups'),
 )
+PAGE_KEYS = tuple(page[0] for page in PAGES)
 
 COMMON = (
     ('资源', 'Resources', (
@@ -179,27 +180,6 @@ def catalog():
         result.update(resource=RESOURCES, tune=TRACKS, weather=WEATHER, scene=SCENES)
         _catalog = result
     return _catalog
-
-
-class PageMemory:
-    """只保存稳定的页面标识，不持久化开关或草稿。"""
-    def __init__(self, storage):
-        self.path = Path(storage) / 'pgvztool-page.txt'
-        self.index = 0
-        try:
-            with open(str(self.path), encoding='utf-8') as stream:
-                key = stream.read().strip()
-            self.index = [page[0] for page in PAGES].index(key)
-        except (OSError, ValueError):
-            pass
-
-    def move(self, step):
-        self.index = (self.index + step) % len(PAGES)
-        try:
-            with open(str(self.path), 'w', encoding='utf-8') as stream:
-                stream.write(PAGES[self.index][0])
-        except OSError:
-            pass
 
 
 def wave_columns(table):

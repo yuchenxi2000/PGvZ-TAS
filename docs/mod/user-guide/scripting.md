@@ -538,7 +538,7 @@ auto_collector.On()
 
 ### 2. 运行时从修改器加载
 
-把仓库的 `scripts/` 目录复制到 `mods/scripts/`。在游戏主界面打开修改器，等页眉
+把仓库的 `scripts/` 目录复制到 `mods/scripts/`。在游戏内修改器中点击「打开网页端」，等页眉
 显示「可操作」，然后在「调试」页的「输入 Python 代码」卡片发送：
 
 ```python

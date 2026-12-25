@@ -5,6 +5,7 @@ import Lawn
 import Sexy
 import System
 
+from pgvz.version import MOD_VERSION
 from . import ingame_pages as pages
 from .cheat import cheat_option, weather
 from .dispatcher import gui_dispatcher
@@ -19,9 +20,18 @@ if sys.platform == 'darwin':
     from Microsoft.Xna.Framework.Input import Keyboard, Keys
 
 
-_memory = None
-_PREV, _NEXT = 900, 901
+_PREV, _NEXT, _LANGUAGE, _OPEN_WEB = 900, 901, 902, 903
 _LIST_SIZE = 15
+
+
+def open_web_console():
+    """点击面板右上角的链接时读取 HTTP 服务的实际端口。"""
+    port = getattr(sys.modules.get('_pgvz_gui_http'), 'bound_port', None)
+    if port is None:
+        return None
+    url = 'http://localhost:{}'.format(port)
+    Lawn.LawnApp.OpenUrl(url)
+    return url
 
 
 def _clipboard(text=None):
@@ -229,15 +239,17 @@ class TextInput(Sexy.IMECompatibleWidget):
 
 class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
     def __init__(self, menu, scroll):
-        global _memory
         super().__init__()
-        if _memory is None:
-            _memory = pages.PageMemory(Sexy.GlobalStaticVars.gSexyAppBase.applicationStoragePath)
         self.data = pages.catalog()
         self.scroll = scroll
         ime = menu.mWidgetManager.mIMEHandler
         self.android_ime = ime if ime is not None and str(ime.GetType().Name) == 'AndroidIMEHandler' else None
-        self.lang = 1 if Sexy.Constants.Language == Sexy.Constants.LanguageIndex.zh_cn else 2
+        panel = sync_reg.settings.panel
+        self.page_index = pages.PAGE_KEYS.index(panel.get('page', pages.PAGE_KEYS[0]))
+        language = panel.get('language')
+        if language is None:
+            language = 'zh' if Sexy.Constants.Language == Sexy.Constants.LanguageIndex.zh_cn else 'en'
+        self.lang = 1 if language == 'zh' else 2
         self.mWantsFocus = True
         self.mZOrder = -1
         self.previous_focus = None
@@ -258,10 +270,23 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
         self.back = menu.GetType().GetField('mBackToGameButton').GetValue(menu)
         self.hidden = [scroll] + [menu.GetType().GetField(name).GetValue(menu)
                                   for name in ('mPlusButton', 'mMinusButton')]
-        self.prev = Lawn.GameButton.MakeButton(_PREV, self, self.tr('上一页', 'Prev'))
-        self.next = Lawn.GameButton.MakeButton(_NEXT, self, self.tr('下一页', 'Next'))
+        self.web_link = Sexy.HyperlinkWidget(_OPEN_WEB, self)
+        self.web_link.SetFont(self.compact)
+        self.web_link.mColor = _color(255, 255, 136)
+        self.web_link.mOverColor = _color(255, 255, 255)
+        # 夜间版将时间戳放到第二行，避免挤占中间的页名。
+        version = ('v' + MOD_VERSION).replace('-nightly.', '-nightly\n')
+        self.version_labels = []
+        for line in version.splitlines():
+            label = Lawn.Label(line, self.compact, _color(245, 206, 118))
+            label.mMouseVisible = False
+            self.version_labels.append(label)
+        self.prev = Lawn.GameButton.MakeButton(_PREV, self, '')
+        self.next = Lawn.GameButton.MakeButton(_NEXT, self, '')
+        self.language_button = Lawn.GameButton.MakeButton(_LANGUAGE, self, '')
         self.AddWidget(self.prev)
         self.AddWidget(self.next)
+        self.AddWidget(self.language_button)
         # 复用固定数量的原生按钮，翻页和筛选都不在鼠标回调中增删控件。
         self.buttons = []
         for i in range(36):
@@ -281,14 +306,38 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
 
     @property
     def page(self):
-        return pages.PAGES[_memory.index][0]
+        return pages.PAGE_KEYS[self.page_index]
+
+    def _layout_navigation(self):
+        # 链接下沿对齐正文上沿，nightly 双行版本号与链接共用同一段高度。
+        link = self.web_link
+        link.mLabel = self.tr('打开网页端', 'Open Web UI')
+        width = link.mFont.StringWidth(link.mLabel)
+        height = link.mFont.GetHeight() + 10
+        link.Resize(self.mX + self.mWidth - width, self.mY - height, width, height)
+        line = min(22, height // len(self.version_labels))
+        center = self.mY - height // 2
+        side = self.mWidth // 4
+        top = center - line * len(self.version_labels) // 2
+        for index, label in enumerate(self.version_labels):
+            label.mScale = min(1.0, line / self.compact.GetHeight(),
+                               side / max(1, self.compact.StringWidth(label.mText)))
+            label.Resize(self.mX, top + line * index, side, line)
+        self.prev.SetLabel(self.tr('上一页', 'Prev'))
+        self.next.SetLabel(self.tr('下一页', 'Next'))
+        self.language_button.SetLabel(self.tr('English', '中文'))
+        self.back.SetLabel(self.tr('最小化', 'Minimize'))
 
     def _layout(self, menu, width, height):
         menu.Resize(12, 10, width - 24, height - 20)
         self.Resize(32, 86, menu.mWidth - 64, menu.mHeight - 86)
-        self.prev.Resize(0, self.mHeight - 65, 160, 60)
-        self.next.Resize(170, self.mHeight - 65, 160, 60)
-        self.back.Resize(menu.mWidth - 212, menu.mHeight - 65, 180, 60)
+        self._layout_navigation()
+        w = min(130, self.mWidth // 7)
+        self.prev.Resize(0, self.mHeight - 65, w, 60)
+        self.next.Resize(w + 10, self.mHeight - 65, w, 60)
+        back_x = self.mX + self.mWidth - w - 24
+        self._back_bounds = (back_x, menu.mHeight - 65, w + 24, 60)
+        self.language_button.Resize(back_x - self.mX - w - 10, self.mHeight - 65, w, 60)
         self.build()
 
     def _release_pause(self):
@@ -330,6 +379,9 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
         if wm.mFocusWidget in [self] + self.inputs:
             wm.SetFocus(self.previous_focus.Target if self.previous_focus is not None else None)
         self.previous_focus = None
+        for widget in self.version_labels + [self.web_link]:
+            if widget.mParent is not None:
+                menu.RemoveWidget(widget)
         menu.RemoveWidget(self)
 
     def refresh(self, menu):
@@ -342,8 +394,9 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
         if opening:
             for widget in self.hidden:
                 widget.SetVisible(False)
-            self.back.SetLabel(self.tr('最小化', 'Minimize'))
             menu.AddWidget(self)
+            for widget in self.version_labels + [self.web_link]:
+                menu.AddWidget(widget)
             if wm.mFocusWidget is not None:
                 self.previous_focus = System.WeakReference(wm.mFocusWidget)
             wm.SetFocus(self)
@@ -354,6 +407,10 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
         elif not self.popup and self.page in ('stage', 'place', 'tools', 'display'):
             if self._snapshot() != self.snapshot:
                 self.build()
+        # 按住骷髅时，原生 Move 即使没有位移也会重排最小化按钮。
+        back = self.back
+        if (back.mX, back.mY, back.mWidth, back.mHeight) != self._back_bounds:
+            back.Resize(*self._back_bounds)
         if self.android_ime is not None and self.android_ime.Enabled and wm.mFocusWidget in self.inputs:
             wm.mFocusWidget.position_above_keyboard()
         for button, key, style in self.cells:
@@ -457,8 +514,8 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
         self.body = self.mHeight - 87
         self.rows = 7
         self.snapshot = self._snapshot()
-        title = pages.PAGES[_memory.index][self.lang]
-        self.mParent.mDialogHeader = '{}   {}/{}'.format(title, _memory.index + 1, len(pages.PAGES))
+        title = pages.PAGES[self.page_index][self.lang]
+        self.mParent.mDialogHeader = '{}   {}/{}'.format(title, self.page_index + 1, len(pages.PAGES))
         if self.popup == 'waves':
             self._wave_view()
         elif self.popup:
@@ -664,7 +721,8 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
             hint = (hint + '    ' if hint else '') + self.summary
         if not hint and self.page == 'common' and not self.popup:
             hint = self.tr('左上角可选资源与进度', 'Choose resources or progress above')
-        g.DrawString(_fit(self.compact, hint, self.mWidth - 534), 347, self.mHeight - 49)
+        left = self.next.mX + self.next.mWidth + 12
+        g.DrawString(_fit(self.compact, hint, self.language_button.mX - left - 12), left, self.mHeight - 49)
 
     def edited(self, key, text):
         self.drafts[key] = text
@@ -860,10 +918,22 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
     def ButtonDepress(self, key):
         self.mWidgetManager.SetFocus(self)
         try:
-            if key in (_PREV, _NEXT):
+            if key == _OPEN_WEB:
                 self.pending = None
-                _memory.move(-1 if key == _PREV else 1)
+                self.status = open_web_console() or self.tr('网页服务未启动', 'Web server unavailable')
+                self.MarkDirty()
+            elif key == _LANGUAGE:
+                self.lang = 2 if self.lang == 1 else 1
+                self.pending = None
+                self.status = ''
+                self._layout_navigation()
+                self.build()
+                sync_reg.settings.set_panel(page=self.page, language=self.tr('zh', 'en'))
+            elif key in (_PREV, _NEXT):
+                self.pending = None
+                self.page_index = (self.page_index + (-1 if key == _PREV else 1)) % len(pages.PAGES)
                 self.close_popup()
+                sync_reg.settings.set_panel(page=self.page)
             elif 0 <= key < len(self.cells):
                 self._click(self.cells[key][1])
         except Exception as error:

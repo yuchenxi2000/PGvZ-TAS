@@ -50,7 +50,7 @@ HTTP 模块加载、版本文件读取和端口监听均在后台进行。模组
 
 ## HTTP 接口
 
-HTTP 服务在 `127.0.0.1` 依次尝试绑定 `58080` 至 `58089`，成功后停止尝试，并在该端口提供静态文件和 JSON API。主界面「修改器」按钮读取实际端口，网页在同一地址使用相对路径访问接口。
+HTTP 服务在 `127.0.0.1` 依次尝试绑定 `58080` 至 `58089`，成功后停止尝试，并在该端口提供静态文件和 JSON API。网页在同一地址使用相对路径访问接口。
 `Host` 仅接受 `localhost` 和 `127.0.0.1` 的实际监听端口，并检查请求携带的 `Origin`。
 POST 接口要求 JSON 和 `X-PGvZ-Instance`，旧进程的请求到达新进程时返回 HTTP 409。
 
@@ -247,12 +247,14 @@ sync_reg.push_state(cheat=('daisyMode', 'danceMode'), weather=None)
 `pgvztool/hook.py` 在模组导入时安装 `ZBCheatDialog` 的 IL 钩子，首次展开时用 `ConditionalWeakTable` 为对话框关联一个 `pgvztool/ingame_ui.py` 中的 `InGameMenu`。原生逻辑仍处理悬浮窗的拖动、展开和最小化。游戏主线程根据 `mScroll.mParent` 判断展开状态。`Update()` 执行到 `SetVisible()` 后直接刷新新面板，跳过原版控件更新。
 
 - 展开时隐藏原生滚动区及高度调整按钮，按 `WidgetManager` 的逻辑尺寸布局，左右各留 12、上下各留 10。最小化时解除控件挂载，若焦点还在修改器中则交还之前的控件。
+- 左上角显示 `pgvz.version.MOD_VERSION`。右上角「打开网页端」沿用「关于」中「庄不纯」链接的 `Sexy.HyperlinkWidget`，切换语言时按文字宽度重新计算点击范围并保持右对齐。石质按钮的背景按贴图原高绘制，无法随控件高度缩小。
+- 点击链接后，`open_web_console()` 读取 `_pgvz_gui_http.bound_port` 并调用 `LawnApp.OpenUrl()`。面板底部显示实际地址或服务未启动提示，保留当前页、列表和战斗暂停状态。
 - [展开修改器时的战斗暂停](../../game-mechanics/other/built-in-cheat-menu.md#展开修改器时的战斗暂停)只影响当前战斗。手动暂停标记不进入网页状态，也不写入页码偏好。
-- `pgvztool/ingame_pages.py` 定义八个主页面，用稳定的英文标识将当前页写入 `applicationStoragePath/pgvztool-page.txt`。读取失败或标识无效时使用首页，写入失败仍在当前进程记页。列表、波次详情与待确认操作不会随页码恢复。
+- `pgvztool/ingame_pages.py` 定义八个主页面。翻页和切换语言通过 `SwitchSettings.set_panel()` 写入同一份设置。切换语言会重绘当前页面或弹出的列表，保留搜索词和输入草稿，取消待确认操作。
 - 面板复用 `NewLawnButton` 和两个[输入框](keyboard-input.md#修改器输入框)。开关在松手确认后用 `SyncRegistry.set_local_state()` 更新 `cheat`、`placer` 或 `weather`。从游戏状态回填图标和选项不产生第二次写入。出怪种类和布阵码保留在本地，点击动作才会提交。
 - 网页与游戏内列表共用 `gui/js/data.js`。赋值右侧为标准 JSON，游戏只用 `json.loads()` 读取数据。选择器每组最多 15 项。切换资源后清空数值草稿。
 - 两个入口共用 `GuiDispatcher.invoke_action()` 的动作表、参数校验和枚举转换。游戏内调用直接在主线程执行，收到同步结果后调用 `publish_state()`。网页仍先走会话校验。面板读取实时速度用 `SpeedControl.current()`，不会改变网页的推送基准。
-- 游戏内开关与网页共用[开关设置文件](#开关设置文件)。
+- 游戏内开关与网页共用[修改器设置文件](#修改器设置文件)。
 
 安装钩子时关闭已有的原生自动收集、房主无敌钩子，并拦截玩家资料载入时重新开启原生自动收集的调用。后台运行字段立即写入 `Main.RunWhenLocked`，失焦时仍通过现有钩子应用。
 
@@ -366,13 +368,14 @@ sync_reg.push_state(cheat=('daisyMode', 'danceMode'), weather=None)
 
 ## 状态同步策略
 
-### 开关设置文件
+### 修改器设置文件
 
 `pgvztool/settings.py` 的 `SwitchSettings` 管理 `applicationStoragePath/docs/userdata/pgvztool-settings.json`。同一存档目录的所有玩家共用该文件。后台导入仅绑定对象。主线程首次调用 `GuiDispatcher.run_pending()` 时，在处理队列之前加载一次，即使没有任何网页请求或当前只能处理连接也会执行。
 
-- 文件包含 `cheat` 和 `placer` 两组。前者保存 `CheatOption.to_dict()` 中的布尔开关，后者仅保存 `PLACER_FLAGS` 中的 `imitater`、`mindCtrl`、`potReverse`、`easyPlaceEnabled`。恢复时跳过未知字段、非布尔值及与默认值相同的字段。设置文件缺失或无法解析时保留模组默认值。
+- `cheat` 保存 `CheatOption.to_dict()` 中的布尔开关，`placer` 仅保存 `PLACER_FLAGS` 中的 `imitater`、`mindCtrl`、`potReverse`、`easyPlaceEnabled`。恢复时跳过未知字段、非布尔值及与默认值相同的字段。设置文件缺失或无法解析时保留模组默认值。
+- `panel.page` 保存页面的稳定英文标识，缺失或无效时使用首页。`panel.language` 保存手动选择的 `zh` 或 `en`，未指定或无效时跟随游戏语言。两项不参与网页状态同步，不读取旧页码文件。
 - 网页提交 `apply`，面板调用 `set_local_state()`，键盘彩蛋通过 `push_state()` 报告变化。注册表回读已生效的值，按字段更新缓存。开关变更时写入同目录临时文件，关闭后调用 `File.Move(temp, path, True)` 替换。写入失败会记录错误，当前操作仍生效，下次更新开关时重试。
-- 电脑与手机网页都只读取连接快照。旧 `localStorage` 项 `pgvz-gui-checkbox-state` 不再读写或导入。网页语言仍保存在浏览器，游戏内页码继续使用独立文件。
+- 电脑与手机网页都只读取连接快照。旧 `localStorage` 项 `pgvz-gui-checkbox-state` 不再读写或导入。网页语言仍保存在浏览器。
 
 ## 如何新增一个修改选项
 
