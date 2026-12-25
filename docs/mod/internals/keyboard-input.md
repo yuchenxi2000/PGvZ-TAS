@@ -34,7 +34,7 @@ SDL 文本输入/输入法
 
 ## 修改器输入框
 
-PC 版 1.4.5 实测，IronPython 为原生 `Sexy.EditListener` 生成接口实现时在 `NewTypeMaker.StoreOverriddenMethod` 抛出索引越界异常。`pgvztool/ingame_ui.py` 中的 `TextInput` 直接继承 `Sexy.IMECompatibleWidget`，通过 `GotFocus()` 和 `LostFocus()` 维护 `WidgetManager.mIMEHotWidget`。热区使用控件的绝对逻辑坐标。安卓软键盘尚未实机验证。
+PC 版 1.4.5 实测，IronPython 为原生 `Sexy.EditListener` 生成接口实现时在 `NewTypeMaker.StoreOverriddenMethod` 抛出索引越界异常。`pgvztool/ingame_ui.py` 中的 `TextInput` 直接继承 `Sexy.IMECompatibleWidget`。桌面端通过 `GotFocus()` 和 `LostFocus()` 维护 `WidgetManager.mIMEHotWidget`，热区使用控件的绝对逻辑坐标。
 
 `KeyChar()` 按字段接收字符。资源和坐标限制为十位以内的整数，速度还接受小数点和斜杠，布阵码只允许 Base64 字符，搜索可输入中英文。`KeyDown()` 处理光标、删除、全选和结束编辑。回车、Tab 或 Esc 结束编辑，不提交数值。
 
@@ -43,6 +43,16 @@ PGvZ 1.4.5 的 `WidgetManager` 将左右 Ctrl 合并到 `mKeyDown[17]`。macOS �
 仅在主动复制或粘贴时，从 `AppContext.BaseDirectory` 加载游戏随附的 SDL2。Windows 使用 `SDL2.dll`，macOS 使用 `libSDL2.dylib`。剪贴板文本按 UTF-8 编解码，读完后调用同一库的 `SDL_free()` 释放缓冲区。
 
 PC 的 `Sexy.Main.HandleInput()` 在 Delete 松开时先发 `KeyUp()`，随即调用 `WidgetManager.BackButtonPress()`。输入框记录松键时的更新帧号，`ZBCheatDialog.BackButtonPress()` 钩子在同一帧消费这次返回，避免删字时最小化。普通返回先收起下拉列表或结束编辑，其余情况交给游戏原逻辑。
+
+### 安卓软键盘
+
+以下依据安卓 1.4.5 APK 的 `Lawn.dll` 和 `MonoGame.IMEHelper.Common.dll` 静态分析，尚未在模拟器或真机验证。
+
+- `Sexy.Main.Initialize()` 创建 `AndroidIMEHandler`。它用屏幕外的单行 `EditText` 接收文字，每次 `TextChanged` 逐字符发送后清空文本。可打印字符走 `KeyChar()`，控制字符走 `KeyDown()` 和 `KeyUp()`，退格由 `KeyPress` 中的 `Keycode.Del` 转发。输入法的组词、删除和完成键行为仍需实测。
+- `WidgetManager.TouchBegan()` 先设置焦点，`TouchEnded()` 先调用 `HandleGlobalIME()`，再向按下时的控件派发局部触摸坐标。原版打开键盘后在后台等待 300 毫秒，再读取当时的 `mIMEHotWidget` 并移动它。此时焦点可能已切换，修改器也可能已复用该控件。
+- 修改器在安卓上不将输入框注册为热控件。手指在同一输入框内松开时调用游戏的 `StartTextComposition()`，失焦时调用 `StopTextComposition()` 并复位。系统收起键盘后 `Enabled` 可能仍为真，再次点按会重启输入。原版停止输入会访问 `CurrentFocus.WindowToken`，Activity 失去焦点时跳过这一步。
+- `AndroidGameActivityIME.OnGlobalLayout()` 以 `GetWindowVisibleDisplayFrame()` 更新矩形，`VirtualKeyboardHeight` 返回该矩形的**可见高度**。面板在游戏主线程用 `ScreenScales.InvMapTouchY()` 换算可见下边界，只在空间不足时上移输入框。
+- `Sexy.EditWidget.ProcessKey()` 中复制、剪切和粘贴的分支仍为 `NotImplementedException`。APK 也不附带桌面 SDL2 库。安卓布阵页不显示复制、粘贴按钮，不调用桌面剪贴板。输入法自行提交的文本仍走普通字符通道。
 
 ## 兼容边界
 

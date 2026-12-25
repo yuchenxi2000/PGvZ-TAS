@@ -99,6 +99,9 @@ class Widget:
     def Resize(self, x, y, width, height):
         self.mX, self.mY, self.mWidth, self.mHeight = x, y, width, height
 
+    def Move(self, x, y):
+        self.mX, self.mY = x, y
+
     def AddWidget(self, widget):
         widget.mParent = self
 
@@ -114,7 +117,7 @@ class Widget:
     def SetColor(self, *args):
         pass
 
-    MarkDirty = GotFocus = LostFocus = RemovedFromManager = SetColor
+    MarkDirty = GotFocus = LostFocus = RemovedFromManager = TouchEnded = SetColor
 
 
 class InGameMenuTests(unittest.TestCase):
@@ -148,7 +151,7 @@ class InGameMenuTests(unittest.TestCase):
         exec(compile(tree, 'ingame_ui.py', 'exec'), self.scope)
         self.scope['_checkbox_image'] = lambda source: NS(mWidth=38, mHeight=36, source=source)
         self.wm = NS(mFocusWidget=self.app, mWidth=1000, mHeight=600, mUpdateCnt=7,
-                     mKeyDown=[False] * 256, mIMEHandler=None)
+                     mKeyDown=[False] * 256, mIMEHandler=None, mIMEHotWidget=None)
         self.wm.SetFocus = lambda w: setattr(self.wm, 'mFocusWidget', w)
         self.dialog = Widget()
         self.dialog.mWidgetManager = self.wm
@@ -252,7 +255,7 @@ class InGameMenuTests(unittest.TestCase):
                 self.assertEqual(self.home.used, sum(entry.mVisible for entry in self.home.inputs))
             self.assertCountEqual(switches, (self.fields - {'disableTachieCensor'}) | set(self.pages.PLACER_FLAGS))
             self.assertCountEqual(zombies, [item[0] for item in self.home.data['zombies']])
-        self.wm.mIMEHandler = NS(GetType=lambda: NS(Name='MobileIME'))
+        self.android_menu()
         self.go(0)
         self.press('#disableTachieCensor')
         self.sync.set_local_state.assert_called_once_with('cheat', 'disableTachieCensor', True)
@@ -321,6 +324,71 @@ class InGameMenuTests(unittest.TestCase):
                 lib.SDL_SetClipboardText.assert_called_once_with(read.return_value)
                 self.assertEqual(self.scope['_clipboard'](), '向日葵')
                 lib.SDL_free.assert_called_once_with(123)
+
+    def android_menu(self):
+        ime = Mock(Enabled=False, VirtualKeyboardHeight=1200)
+        ime.GetType.return_value = NS(Name='AndroidIMEHandler')
+        ime.StartTextComposition.side_effect = lambda: setattr(ime, 'Enabled', True)
+        ime.StopTextComposition.side_effect = lambda: setattr(ime, 'Enabled', False)
+        self.wm.mIMEHandler = ime
+        self.scope['Sexy'].GlobalStaticVars.gPvZActivity = NS(CurrentFocus=object())
+        self.app.mScreenScales = NS(InvMapTouchY=lambda y: y / 2)
+        self.home.detach(self.dialog)
+        self.home = self.scope['InGameMenu'](self.dialog, self.scroll)
+        self.home.mWidgetManager = self.wm
+        self.entry = self.home.inputs[0]
+        self.entry.mWidgetManager = self.wm
+        self.entry.GetAbsPos = lambda: NS(Y=96 + self.entry.mY)
+        self.home.refresh(self.dialog)
+        return ime
+
+    def test_android_touch_keyboard_tracks_visible_area_and_restores_layout(self):
+        ime = self.android_menu()
+        self.go(7)
+        entry = self.entry
+        original = entry.mY
+        self.wm.SetFocus(entry)
+        entry.GotFocus()
+        self.assertIsNone(self.wm.mIMEHotWidget)
+        entry.TouchEnded(NS(location=NS(X=-1, Y=2)))
+        ime.StartTextComposition.assert_not_called()
+        tap = NS(location=NS(X=1, Y=2))
+        entry.TouchEnded(tap)
+        ime.StartTextComposition.assert_called_once_with()
+        self.home.refresh(self.dialog)
+        self.assertEqual(entry.mY, original)
+        ime.VirtualKeyboardHeight = 460
+        self.home.refresh(self.dialog)
+        self.assertEqual(entry.GetAbsPos().Y + entry.mHeight, 230)
+        entry.KeyChar('A')
+        self.home.refresh(self.dialog)
+        self.assertEqual(entry.GetAbsPos().Y + entry.mHeight, 230)
+        self.assertEqual(self.home.drafts['code'], 'A')
+        ime.VirtualKeyboardHeight = 1200
+        self.home.refresh(self.dialog)
+        self.assertEqual(entry.mY, original)
+        entry.TouchEnded(tap)
+        self.assertEqual(ime.StartTextComposition.call_count, 2)
+        ime.VirtualKeyboardHeight = 460
+        self.home.refresh(self.dialog)
+        entry.LostFocus()
+        self.assertFalse(ime.Enabled)
+        self.assertEqual(entry.mY, original)
+        self.dispatcher.invoke_action.assert_not_called()
+
+    def test_android_lineup_has_no_desktop_clipboard(self):
+        self.android_menu()
+        self.go(7)
+        keys = {key for _, key, _ in self.home.cells}
+        self.assertTrue({'?lineup', 'getLineup', 'clear', 'applyLineup'} <= keys)
+        self.assertFalse({'copy', 'paste'} & keys)
+        self.press('?lineup')
+        self.press('pick=0')
+        self.assertEqual(self.entry.text, self.home.data['pool'][0][0])
+        self.scope['_clipboard'] = Mock()
+        self.wm.mKeyDown[17] = True
+        self.entry.KeyDown(ord('V'))
+        self.scope['_clipboard'].assert_not_called()
 
     def test_lineup_clipboard_buttons_and_invalid_paste(self):
         self.go(7)

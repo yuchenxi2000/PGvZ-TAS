@@ -89,12 +89,45 @@ class TextInput(Sexy.IMECompatibleWidget):
 
     def GotFocus(self):
         super().GotFocus()
-        self.mWidgetManager.mIMEHotWidget = self
+        # 安卓的 HandleGlobalIME 会在后台延迟移动届时的热控件，不能用于复用的输入框。
+        if self.owner.android_ime is None:
+            self.mWidgetManager.mIMEHotWidget = self
         self.selected = bool(self.text)
+
+    def TouchEnded(self, touch):
+        super().TouchEnded(touch)
+        ime = self.owner.android_ime
+        if (ime is None or self.mWidgetManager.mFocusWidget != self
+                or not (0 <= touch.location.X < self.mWidth and 0 <= touch.location.Y < self.mHeight)):
+            return
+        # 用系统返回键收起键盘后，AndroidIMEHandler.Enabled 可能仍为真。
+        self._stop_android_ime()
+        ime.StartTextComposition()
+
+    def _stop_android_ime(self):
+        # 原方法直接解引用 CurrentFocus.WindowToken，切到后台时焦点可能已经丢失。
+        ime = self.owner.android_ime
+        if ime.Enabled and Sexy.GlobalStaticVars.gPvZActivity.CurrentFocus is not None:
+            ime.StopTextComposition()
+
+    def position_above_keyboard(self):
+        # VirtualKeyboardHeight 在安卓版实际返回窗口可见区域的高度（物理像素）。
+        visible = self.owner.android_ime.VirtualKeyboardHeight
+        if visible > 0:
+            scales = Sexy.GlobalStaticVars.gSexyAppBase.mScreenScales
+            bottom = int(scales.InvMapTouchY(visible))
+            top = int(self.GetAbsPos().Y) - self.mY
+            y = max(0, min(self.mOldY, bottom - top - self.mHeight))
+            if y != self.mY:
+                self.Move(self.mX, y)
 
     def LostFocus(self):
         super().LostFocus()
         self.selected = False
+        if self.owner.android_ime is not None:
+            if self.mY != self.mOldY:
+                self.Move(self.mX, self.mOldY)
+            self._stop_android_ime()
         if self.mWidgetManager.mIMEHotWidget == self:
             self.mWidgetManager.mIMEHotWidget = None
 
@@ -202,6 +235,8 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
             _memory = pages.PageMemory(Sexy.GlobalStaticVars.gSexyAppBase.applicationStoragePath)
         self.data = pages.catalog()
         self.scroll = scroll
+        ime = menu.mWidgetManager.mIMEHandler
+        self.android_ime = ime if ime is not None and str(ime.GetType().Name) == 'AndroidIMEHandler' else None
         self.lang = 1 if Sexy.Constants.Language == Sexy.Constants.LanguageIndex.zh_cn else 2
         self.mWantsFocus = True
         self.mZOrder = -1
@@ -319,6 +354,8 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
         elif not self.popup and self.page in ('stage', 'place', 'tools', 'display'):
             if self._snapshot() != self.snapshot:
                 self.build()
+        if self.android_ime is not None and self.android_ime.Enabled and wm.mFocusWidget in self.inputs:
+            wm.mFocusWidget.position_above_keyboard()
         for button, key, style in self.cells:
             if style == 'check':
                 on = self._checked(key)
@@ -380,6 +417,8 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
                 x, w = x + 38, w - 38
                 entry.hint = '0–800' if field == 'x' else '0–600'
             entry.Resize(x + 4, y + 3, w - 8, h - 6)
+            if self.android_ime is not None:
+                entry.mOldY = entry.mY
             entry.SetVisible(True)
             return
         if key.startswith('?'):
@@ -460,14 +499,12 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
                       ('toggleFullscreen', '切换全屏', 'Fullscreen'))
         start = self.rows - 7
         self._row(start, *[('', zh, en) for zh, en, items in groups])
-        ime = self.mWidgetManager.mIMEHandler
-        mobile = ime is not None and str(ime.GetType().Name) != 'SdlIMEHandler'
         for r in range(6):
             specs = []
             for _, _, items in groups:
                 if r < len(items):
                     key, zh, en = items[r]
-                    if key == 'runBackground' and mobile:
+                    if key == 'runBackground' and self.android_ime is not None:
                         key, zh, en = pages.MOBILE_OPTION
                     specs.append(('#' + key, zh, en))
                 else:
@@ -511,10 +548,15 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
         self._row(0, *[('scene=' + k, zh, en, 'selected' if self.values['scene'] == k else 'action')
                        for k, zh, en in pages.SCENES])
         self._row(1, ('?lineup', '预设阵型', 'Preset'), ('getLineup', '读取当前布阵码', 'Read Board'))
-        self._row(2, ('', '布阵码  ·  选择预设、粘贴或手动输入', 'Lineup code  ·  Choose, paste or type'))
+        actions = []
+        if self.android_ime is None:
+            self._row(2, ('', '布阵码  ·  选择预设、粘贴或手动输入', 'Lineup code  ·  Choose, paste or type'))
+            actions.extend([('copy', '复制', 'Copy'), ('paste', '粘贴', 'Paste')])
+        else:
+            self._row(2, ('', '布阵码  ·  选择预设或手动输入', 'Lineup code  ·  Choose or type'))
         self._row(3, ('@code', '输入布阵码', 'Enter lineup code'))
-        self._row(4, ('copy', '复制', 'Copy'), ('paste', '粘贴', 'Paste'),
-                  ('clear', '清空', 'Clear'), ('applyLineup', '应用布阵码', 'Apply Lineup', 'primary'))
+        actions.extend([('clear', '清空', 'Clear'), ('applyLineup', '应用布阵码', 'Apply Lineup', 'primary')])
+        self._row(4, *actions)
         length = len(self.drafts['code'])
         self._row(5, ('', '当前 {} 个字符'.format(length), '{} characters'.format(length)))
 
@@ -636,6 +678,9 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
             self.build()
 
     def clipboard(self, entry, copy):
+        if self.android_ime is not None:
+            self.status = self.tr('剪贴板不可用', 'Clipboard unavailable')
+            return
         try:
             if copy:
                 if entry.text:
