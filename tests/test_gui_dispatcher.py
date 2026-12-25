@@ -5,6 +5,7 @@ import importlib.util
 import json
 import pathlib
 import sys
+import tempfile
 import threading
 import types
 import unittest
@@ -814,7 +815,7 @@ class GuiDispatcherTests(unittest.TestCase):
         self.assertTrue(results[0]['ok'])
         self.assertTrue(results[1]['value']['state']['cheat']['noCooldown'])
 
-    def test_connect_applies_pc_state_and_reads_mobile_state_on_main_thread(self):
+    def test_first_pc_connect_ignores_old_settings_and_matches_mobile(self):
         registry = self.sync_module.SyncRegistry()
         registry.register('cheat', self.state)
         with patch.object(self.dispatcher_module, 'sync_reg', registry):
@@ -822,10 +823,102 @@ class GuiDispatcherTests(unittest.TestCase):
                         state={'cheat': {'noCooldown': True}}, request_id='pc')
             self.assertFalse(self.state._value)
             self.run_tasks()
-            self.assertTrue(self.results('pc')[0]['value']['state']['cheat']['noCooldown'])
+            self.assertFalse(self.results('pc')[0]['value']['state']['cheat']['noCooldown'])
             self.submit('connect', client_id='mobile', request_id='mobile')
             self.run_tasks()
-            self.assertTrue(self.results('mobile')[0]['value']['state']['cheat']['noCooldown'])
+            self.assertFalse(self.results('mobile')[0]['value']['state']['cheat']['noCooldown'])
+
+    def prepare_settings(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.sexy.GlobalStaticVars.gSexyAppBase = types.SimpleNamespace(applicationStoragePath=folder.name)
+        self.path = pathlib.Path(folder.name) / 'docs' / 'userdata' / 'pgvztool-settings.json'
+        self.sexy.Debug.Log = Mock()
+        self.io = types.ModuleType('System.IO')
+        self.io.Directory = types.SimpleNamespace(CreateDirectory=lambda p: pathlib.Path(p).mkdir(parents=True, exist_ok=True))
+        self.io.File = types.SimpleNamespace(Move=Mock(side_effect=lambda src, dst, overwrite: pathlib.Path(src).replace(dst)),
+                                             Delete=lambda p: pathlib.Path(p).unlink(missing_ok=True))
+        package = types.ModuleType('settings_test')
+        package.__path__ = [str(ROOT / 'pgvztool')]
+        with patch.dict(sys.modules, {'Sexy': self.sexy, 'System.IO': self.io, 'settings_test': package}):
+            from settings_test.settings import SwitchSettings
+        self.flags = self.sync_module.Serializable()
+        self.flags.imitater = False
+        self.flags.easyPlaceEnabled = True
+        self.flags.active = True
+        self.flags.seedType = 'Peashooter'
+        self.state.freePlant = False
+        self.registry.register('placer', self.flags)
+        self.registry.release('client-1')
+        self.registry.settings = SwitchSettings(self.state, self.flags)
+
+    def test_offline_switches_and_web_changes_restore_before_first_connection(self):
+        self.prepare_settings()
+        self.run_tasks()
+        self.assertFalse(self.path.exists())
+        self.registry.set_local_state('placer', 'imitater', True)
+        self.assertTrue(json.loads(self.path.read_text())['placer']['imitater'])
+        self.state.freePlant = True
+        self.registry.push_state(cheat='freePlant')
+        self.assertTrue(json.loads(self.path.read_text())['cheat']['freePlant'])
+        self.submit('connect')
+        self.submit('apply', state={'cheat': {'noCooldown': True}, 'placer': {'easyPlaceEnabled': False}})
+        self.run_tasks()
+        self.assertEqual(json.loads(self.path.read_text()), {
+            'cheat': {'noCooldown': True, 'freePlant': True},
+            'placer': {'imitater': True, 'easyPlaceEnabled': False},
+        })
+        self.registry.release('client-1')
+        self.state._value = self.state.freePlant = self.flags.imitater = False
+        self.flags.easyPlaceEnabled = True
+        self.registry.settings = type(self.registry.settings)(self.state, self.flags)
+        self.run_tasks()
+        self.assertFalse(self.registry.has_active_client)
+        self.assertTrue(self.state._value and self.state.freePlant and self.flags.imitater)
+        self.assertFalse(self.flags.easyPlaceEnabled)
+        self.state.freePlant = False
+        self.submit('connect', state={'cheat': {'freePlant': True}})
+        self.run_tasks()
+        self.assertFalse(self.state.freePlant)
+
+    def test_restore_only_known_switches_and_do_not_save_transient_state(self):
+        self.prepare_settings()
+        self.path.parent.mkdir(parents=True)
+        self.path.write_text(json.dumps({
+            'cheat': {'noCooldown': 'false', 'freePlant': True, 'unknown': True},
+            'placer': {'imitater': 1, 'active': False, 'seedType': 'Sunflower'},
+            'speed': {'global': True},
+        }))
+        self.run_tasks()
+        self.assertTrue(self.state.freePlant)
+        self.assertFalse(self.state._value)
+        self.assertFalse(hasattr(self.state, 'unknown'))
+        self.assertTrue(self.flags.active)
+        self.assertFalse(self.flags.imitater)
+        self.assertEqual(self.flags.seedType, 'Peashooter')
+        self.registry.set_local_state('placer', 'seedType', 'Sunflower')
+        self.registry.set_local_state('cheat', 'freePlant', True)
+        self.io.File.Move.assert_not_called()
+
+    def test_broken_settings_keep_defaults_and_write_failure_keeps_previous_file(self):
+        self.prepare_settings()
+        self.path.parent.mkdir(parents=True)
+        self.path.write_text('{')
+        self.run_tasks()
+        self.sexy.Debug.Log.assert_called_once()
+        self.assertFalse(self.state.freePlant)
+        self.registry.set_local_state('cheat', 'freePlant', True)
+        before = self.path.read_bytes()
+        with patch.object(self.io.File, 'Move', side_effect=OSError('read only')):
+            self.submit('connect')
+            self.submit('apply', state={'cheat': {'freePlant': False}})
+            self.run_tasks()
+            self.assertTrue(self.results()[-1]['ok'])
+        self.assertFalse(self.state.freePlant)
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertFalse(self.path.with_suffix('.json.tmp').exists())
+        self.registry.set_local_state('placer', 'imitater', True)
+        self.assertFalse(json.loads(self.path.read_text())['cheat']['freePlant'])
 
     def prepare_cheat_options(self):
         tree = ast.parse((ROOT / 'pgvztool/cheat.py').read_text(encoding='utf-8'))

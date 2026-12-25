@@ -121,13 +121,13 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(result['action'], 'sync')
         self.assertEqual(result['state'], {'first': {'guarded': 5, 'choice': 'A'}, 'second': {'flag': True}})
 
-    def test_local_change_pushes_and_has_priority_over_initial_restore_only(self):
+    def test_local_change_is_in_first_snapshot_and_later_updates(self):
         self.registry = self.new_registry()
         self.registry.set_local_state('first', 'flag', True)
         payload = json.dumps({'_clientId': 'pc', 'first': {'flag': False, 'count': 8}})
-        snapshot = json.loads(self.registry.connect('pc', payload))
+        snapshot = json.loads(self.registry.connect('pc'))
         self.assertTrue(snapshot['state']['first']['flag'])
-        self.assertEqual(self.state.count, 8)
+        self.assertEqual(self.state.count, 1)
         self.assertEqual(self.registry.poll_updates('pc', 0), [])
 
         self.registry.apply(payload)
@@ -196,7 +196,7 @@ class SyncTests(unittest.TestCase):
             self.registry.apply(json.dumps({'_clientId': 'other', 'first': {'flag': True}}))
         self.assertFalse(self.state.flag)
 
-    def test_failed_initial_snapshot_does_not_register_page_or_consume_first_restore(self):
+    def test_failed_initial_snapshot_does_not_register_page(self):
         self.registry = self.new_registry()
         with patch.object(self.registry, 'serialize', side_effect=RuntimeError('snapshot unavailable')):
             with self.assertRaises(RuntimeError):
@@ -204,28 +204,9 @@ class SyncTests(unittest.TestCase):
         self.assertFalse(self.registry.has_active_client)
         with self.assertRaises(self.module.SessionRejected):
             self.registry.require_client('new')
-        payload = json.dumps({'_clientId': 'new', 'first': {'flag': True}})
-        result = json.loads(self.registry.connect('new', payload))
+        self.state.flag = True
+        result = json.loads(self.registry.connect('new'))
         self.assertTrue(result['state']['first']['flag'])
-
-    def test_restoration_runs_once_even_after_lost_reply_release_and_long_pause(self):
-        self.registry = self.new_registry()
-        payload = json.dumps({'_clientId': 'pc', 'first': {'flag': True}})
-        self.registry.connect('pc', payload)  # 首次结果丢失。
-        self.assertTrue(self.state.flag)
-        self.state.flag = False  # 游戏中后续修改不能被重连时的旧设置覆盖。
-        self.registry.release('pc')
-        with patch('time.monotonic', return_value=100000):
-            result = json.loads(self.registry.connect('pc', payload))
-        self.assertFalse(self.state.flag)
-        self.assertFalse(result['state']['first']['flag'])
-
-    def test_new_game_registry_restores_same_page_again(self):
-        registry = self.module.SyncRegistry()
-        registry.register('first', self.state)
-        payload = json.dumps({'_clientId': 'client', 'first': {'flag': True}})
-        registry.connect('client', payload)
-        self.assertTrue(self.state.flag)
 
     def test_background_pause_keeps_existing_pages_connected(self):
         with patch('time.monotonic', return_value=100000):
@@ -235,16 +216,15 @@ class SyncTests(unittest.TestCase):
         self.registry.require_client('other')
 
     def test_later_pages_pull_current_state_even_after_all_previous_pages_close(self):
-        payload = json.dumps({'_clientId': 'new', 'first': {'flag': True}})
         with patch.object(self.registry, 'serialize', side_effect=RuntimeError('snapshot unavailable')):
             with self.assertRaises(RuntimeError):
-                self.registry.connect('new', payload)
+                self.registry.connect('new')
         self.registry.require_client('client')
         with self.assertRaises(self.module.SessionRejected):
             self.registry.require_client('new')
         self.registry.release('client')
         self.assertFalse(self.registry.has_active_client)
-        result = json.loads(self.registry.connect('new', payload))
+        result = json.loads(self.registry.connect('new'))
         self.assertFalse(result['state']['first']['flag'])
 
 

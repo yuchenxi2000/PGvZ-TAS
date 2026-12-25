@@ -223,6 +223,9 @@ class GuiDispatcher:
 
     def run_pending(self, *, connections_only=False):
         """只由 hook.py 调用；业务执行期间不持队列锁。"""
+        # 首帧即恢复，不能等到首次网页请求，也不能在后台导入模组时访问游戏对象。
+        if sync_reg.settings is not None and not sync_reg.settings.loaded:
+            sync_reg.settings.load()
         with self._lock:
             if connections_only:
                 pending = [record for record in self._pending if record['request']['kind'] == 'connect']
@@ -316,12 +319,7 @@ class GuiDispatcher:
         client_id = request['_clientId']
         kind = request['kind']
         if kind == 'connect':
-            state = request.get('state')
-            if state is not None and not isinstance(state, dict):
-                raise TypeError('initial state must be an object')
-            payload = dict(state, _clientId=client_id) if state is not None else None
-            return json.loads(sync_reg.connect(
-                client_id, json.dumps(payload) if payload is not None else None))
+            return json.loads(sync_reg.connect(client_id))
         if kind == 'release':
             return sync_reg.release(client_id)
 

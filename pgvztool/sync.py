@@ -106,8 +106,7 @@ class SyncRegistry:
         self._revision = 0
         self._update_lock = threading.Lock()
         self._updates = {}
-        self._initial_sync_done = False
-        self._local_fields = set()
+        self.settings = None
 
     def register(self, name, obj, *, read_only=False):
         self._objects[name] = obj
@@ -148,12 +147,20 @@ class SyncRegistry:
         state = self._read_fields(groups)
         return self._sync_message(state) if state else None
 
+    def _read_changes(self, groups):
+        state = self._read_fields(groups)
+        if self.settings is not None:
+            self.settings.update(state)
+        return state
+
     def push_state(self, **groups):
-        """在游戏主线程保存指定字段的当前值，供活动网页领取。"""
-        if not self._clients:
+        """开关在没有网页时也要保存，只有活动网页需要推送。"""
+        if not self._clients and (self.settings is None or self.settings.groups.isdisjoint(groups)):
             return
         try:
-            self.publish_state(self.read_state(**groups))
+            state = self._read_changes(groups)
+            if self._clients and state:
+                self.publish_state(self._sync_message(state))
         except Exception:
             import traceback
             Sexy.Debug.Log(Sexy.DebugType.Error, '[pgvztool.sync] push failed: ' + traceback.format_exc())
@@ -180,21 +187,17 @@ class SyncRegistry:
                 for revision in sorted(updates)]
 
     def set_local_state(self, name, field, value):
-        """应用游戏内的手动修改，并保护该字段免受网页的首次恢复覆盖。"""
+        """应用游戏内的手动修改，保存并同步实际值。"""
         setattr(self._objects[name], field, value)
-        self._local_fields.add((name, field))
         self.push_state(**{name: field})
 
-    def connect(self, client_id, json_str=None):
-        """加入会话并读取快照；每个游戏进程只有一次初始设置恢复。"""
+    def connect(self, client_id):
+        """所有页面只读取游戏当前快照。"""
         if not client_id:
             raise ValueError('client ID is required')
-        if not self._initial_sync_done and json_str is not None:
-            self._apply(json_str, restoring=True)
         result = self.serialize()
         with self._update_lock:
             self._clients.add(client_id)
-        self._initial_sync_done = True
         return result
 
     def require_client(self, client_id):
@@ -209,26 +212,22 @@ class SyncRegistry:
                 self._updates.clear()
 
     def apply(self, json_str, *, return_sync=False):
-        return self._apply(json_str, return_sync=return_sync)
-
-    def _apply(self, json_str, *, return_sync=False, restoring=False):
         name = field = client_id = None
         try:
             msg = json.loads(json_str)
             client_id = msg.get('_clientId')
-            if not restoring:
-                self.require_client(client_id)
+            self.require_client(client_id)
             groups = {}
             for name, obj in self._objects.items():
                 data = msg.get(name)
                 if name not in self._read_only_groups and isinstance(data, dict):
                     for field, value in data.items():
-                        if restoring and (name, field) in self._local_fields:
-                            continue
                         obj.from_dict({field: value})
                     groups[name] = data
-            if return_sync:
-                return self.read_state(**groups)
+            if return_sync or self.settings is not None:
+                state = self._read_changes(groups)
+                if return_sync and state:
+                    return self._sync_message(state)
         except Exception:
             _log_apply_error(json_str, name, field, client_id)
             raise

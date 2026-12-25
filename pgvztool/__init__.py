@@ -10,6 +10,7 @@ from .placer import placer
 from .speed import speed_control
 from .zombie_waves import zombie_waves
 from .sync import sync_reg
+from .settings import SwitchSettings
 from .dispatcher import gui_dispatcher
 
 sync_reg.register('cheat', cheat_option)
@@ -17,6 +18,7 @@ sync_reg.register('placer', placer)
 sync_reg.register('weather', weather)
 sync_reg.register('speed', speed_control, read_only=True)
 sync_reg.register('waves', zombie_waves, read_only=True)
+sync_reg.settings = SwitchSettings(cheat_option, placer)
 
 # 正式入口在后台导入，先注册状态，再开放游戏主线程的钩子入口。
 from . import hook

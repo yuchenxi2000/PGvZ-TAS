@@ -372,7 +372,7 @@ test('state updates do not interpolate enum members or Python booleans', () => {
     assert.equal(http.sent.at(-1).state.cheat.freePlant, true);
 });
 
-test('sun limit toggle persists, synchronizes, and controls the sun input range', () => {
+test('sun limit toggle synchronizes and controls the sun input range', () => {
     const gui = loadGui();
     const http = gui.bootstrap();
     const tag = [...html.matchAll(/<el-input-number\b(?:"[^"]*"|[^">])*>/g)]
@@ -385,9 +385,10 @@ test('sun limit toggle persists, synchronizes, and controls the sun input range'
     assert.equal(maxSun(), 2147483647);
     const request = http.sent.at(-1);
     assert.deepEqual(request.state, { cheat: { noSunLimit: true } });
-    assert.equal(JSON.parse(gui.storage.get(storageKey)).cheat.noSunLimit, true);
+    assert.deepEqual(JSON.parse(gui.storage.get(storageKey)), {});
 
-    const restored = loadGui({ saved: JSON.parse(gui.storage.get(storageKey)) });
+    const restored = loadGui();
+    restored.bootstrap({ cheat: { noSunLimit: true } });
     assert.equal(restored.model.cheatOption.noSunLimit, true);
     assert.equal(gui.model.optionLabel('noSunLimit'), 'Remove Sun Limit');
     gui.model.setLanguage('zh');
@@ -406,7 +407,7 @@ test('sun limit toggle persists, synchronizes, and controls the sun input range'
     assert.equal(gui.model.sunValue.value, 5000);
 });
 
-test('aquarium brain limit toggle is bilingual, persists, and synchronizes', () => {
+test('aquarium brain limit toggle is bilingual and synchronizes', () => {
     const gui = loadGui();
     const http = gui.bootstrap();
     const key = 'zombiquariumNoBrainLimit';
@@ -419,9 +420,7 @@ test('aquarium brain limit toggle is bilingual, persists, and synchronizes', () 
     gui.flush();
     const request = http.sent.at(-1);
     assert.deepEqual(request.state, { cheat: { [key]: true } });
-    const saved = JSON.parse(gui.storage.get(storageKey));
-    assert.equal(saved.cheat[key], true);
-    assert.equal(loadGui({ saved }).model.cheatOption[key], true);
+    assert.deepEqual(JSON.parse(gui.storage.get(storageKey)), {});
 
     const mobile = loadGui({ mobile: true });
     const mobileHttp = mobile.bootstrap({ cheat: { [key]: true } });
@@ -458,8 +457,7 @@ test('stage easter eggs use bilingual native-mode settings and one sound action'
         const request = http.sent.at(-1);
         assert.deepEqual(request.state, { cheat: { [key]: true } });
     }
-    const saved = JSON.parse(gui.storage.get(storageKey));
-    assert.ok(Object.keys(options).every(key => saved.cheat[key] === true));
+    assert.deepEqual(JSON.parse(gui.storage.get(storageKey)), {});
 
     const stage = html.split('name="stage">')[1].split('</el-tab-pane>')[0];
     const columns = stage.split('<div class="card-stack">');
@@ -808,7 +806,7 @@ test('quoted strings and line breaks remain action data', () => {
 const sync = (revision, state) => ({ action: 'sync', revision, state });
 const completed = (request, value = null) => ({ ...request, ok: true, value });
 
-test('HTTP startup waits for readiness and preserves PC restore and mobile pull', () => {
+test('PC and mobile both ignore legacy checkbox storage and pull the game snapshot', () => {
     for (const mobile of [false, true]) {
         const saved = { cheat: { freePlant: true, autoCollect: false }, placer: { imitater: true } };
         const gui = loadGui({ mobile, saved });
@@ -818,15 +816,13 @@ test('HTTP startup waits for readiness and preserves PC restore and mobile pull'
         const request = gui.startInitialization();
         assert.equal(request.kind, 'connect');
         assert.equal(request._clientId, 'client-1');
-        assert.equal('state' in request, !mobile);
+        assert.equal('state' in request, false);
         assert.equal(gui.model.statusText.value, 'Initializing. Please switch back to the game.');
         gui.model.setLanguage('zh');
         assert.equal(gui.model.statusText.value, '初始化中，请切回游戏');
-        if (!mobile) {
-            assert.equal(request.state.cheat.freePlant, true);
-            assert.equal(request.state.cheat.autoCollect, false);
-            assert.equal(request.state.placer.imitater, true);
-        }
+        assert.equal(gui.model.cheatOption.freePlant, false);
+        assert.equal(gui.model.cheatOption.autoCollect, true);
+        assert.equal(gui.model.isImitater.value, false);
         assert.equal(gui.model.connected.value, false);
         assert.equal(gui.lastRequest('request').options.headers['X-PGvZ-Instance'], readyStatus.instance);
         gui.http.message({ results: [completed(request, sync(1, { cheat: { freePlant: !mobile } }))] });
@@ -835,6 +831,8 @@ test('HTTP startup waits for readiness and preserves PC restore and mobile pull'
         assert.equal(gui.model.gameVersion.value, readyStatus.version);
         assert.equal(gui.model.modVersion.value, readyStatus.modVersion);
         assert.equal(gui.model.cheatOption.freePlant, !mobile);
+        gui.flush();
+        assert.deepEqual(JSON.parse(gui.storage.get(storageKey)), saved);
         assert.equal(gui.sockets.length, 0);
         assert.ok(gui.requests.every(item => item.options.mode === 'same-origin'));
     }
@@ -900,7 +898,7 @@ test('poll merges initialization, action results and game changes by field revis
     assert.equal(gui.model.cheatOption.danceMode, true);
     assert.equal(gui.model.weather.value, 'rainStorm');
     assert.equal(gui.http.sent.length, 2);
-    assert.equal(JSON.parse(gui.storage.get(storageKey)).cheat.freePlant, false);
+    assert.deepEqual(JSON.parse(gui.storage.get(storageKey)), {});
 });
 
 test('failed session initialization preserves saved settings and stops polling after acknowledgement', () => {
@@ -957,7 +955,7 @@ test('pending operations survive empty polls during a long game pause without re
         gui.model.cheatOption.freePlant = true;
         gui.flush();
         const request = gui.http.sent.at(-1);
-        assert.equal(JSON.parse(gui.storage.get(storageKey)).cheat.freePlant, !mobile);
+        assert.equal(JSON.parse(gui.storage.get(storageKey)).cheat.freePlant, false);
         for (let i = 0; i < 3; i++) gui.http.message({});
         const blockedPoll = gui.beginPoll();
         const count = gui.requests.length;

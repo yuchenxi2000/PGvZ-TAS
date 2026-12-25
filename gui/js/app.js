@@ -4,8 +4,6 @@ const savedLanguage = localStorage.getItem('pgvz-gui-language');
 const initialLanguage = savedLanguage || ((navigator.language || '').toLowerCase().startsWith('en') ? 'en' : 'zh');
 const i18n = PGvZI18n.createI18n(initialLanguage);
 
-const { readCheckboxState, writeCheckboxState, savedBoolean } = PGvZOptions;
-
 function gameVersionParts(version) {
     return /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(version)?.slice(1).map(Number);
 }
@@ -62,10 +60,6 @@ const app = createApp({
     },
     setup() {
         const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-        // 手机端始终以游戏内状态为准；PC 端才从 localStorage 恢复并推送状态。
-        const savedCheckboxState = isMobile ? null : readCheckboxState();
-        const savedCheatState = savedCheckboxState && savedCheckboxState.cheat;
-        const savedPlacerState = savedCheckboxState && savedCheckboxState.placer;
         const {
             seedTypes,
             zombieTypes,
@@ -128,9 +122,9 @@ const app = createApp({
         const selectedCol = ref(-1);
         const selectedScaryPotType = ref(scaryPotType[1].value);
         const selectedScaryPotAppearance = ref(scaryPotAppearance[0].value);
-        const isImitater = ref(savedBoolean(savedPlacerState, 'imitater', false));
-        const mindCtrl = ref(savedBoolean(savedPlacerState, 'mindCtrl', false));
-        const potLeft = ref(savedBoolean(savedPlacerState, 'potReverse', false));
+        const isImitater = ref(false);
+        const mindCtrl = ref(false);
+        const potLeft = ref(false);
         const lastResult = reactive({ ok: true, key: 'messages.waiting', text: '' });
         const resultText = computed(() => lastResult.key ? t(lastResult.key) : lastResult.text);
         const customCode = ref('');
@@ -162,9 +156,9 @@ const app = createApp({
         const selectedScene = ref('pool');
         const selectedLineUp = ref('');
         const easyPlaceMode = ref('plant');
-        const easyPlaceEnabled = ref(savedBoolean(savedPlacerState, 'easyPlaceEnabled', true));
+        const easyPlaceEnabled = ref(true);
 
-        const { switchGroups, optionConfig, cheatOption } = PGvZOptions.createCheatOptions(savedCheatState, isMobile);
+        const { switchGroups, optionConfig, cheatOption } = PGvZOptions.createCheatOptions(isMobile);
 
         watch(() => cheatOption.noSunLimit, enabled => {
             if (!enabled && sunValue.value > 9990) sunValue.value = 9990;
@@ -190,7 +184,7 @@ const app = createApp({
             pendingCount, hasUnconfirmedRequests,
             sendAction, applyState, connect, releaseSession,
         } = PGvZConnection.create({
-            isMobile, t, setResult, getInitialState, applySyncState, lineupCode,
+            t, setResult, applySyncState, lineupCode,
             onActionResult, onDebugTarget: debug.setTarget,
         });
         watch(() => connected.value, ready => {
@@ -369,41 +363,10 @@ const app = createApp({
             applyState({ weather: states[value] });
         }
 
-        function saveCheckboxState() {
-            if (isMobile || applyingRemoteState) return;
-            writeCheckboxState({
-                cheat: { ...cheatOption },
-                placer: {
-                    imitater: isImitater.value,
-                    mindCtrl: mindCtrl.value,
-                    potReverse: potLeft.value,
-                    easyPlaceEnabled: easyPlaceEnabled.value,
-                },
-            });
-        }
-
-        function getInitialState() {
-            const placerUpdates = {
-                seedType: selectedSeedType.value,
-                zombieType: selectedZombieType.value,
-                gridItemType: selectedGridItem.value,
-                scaryPotType: selectedScaryPotType.value,
-                scaryPotAppearance: selectedScaryPotAppearance.value,
-                coinType: selectedCoin.value,
-                mindCtrl: mindCtrl.value,
-                potReverse: potLeft.value,
-                imitater: isImitater.value,
-                easyPlaceMode: easyPlaceMode.value,
-                easyPlaceEnabled: easyPlaceEnabled.value,
-            };
-            return { cheat: { ...cheatOption }, placer: placerUpdates };
-        }
-
         watch(
             () => ({ ...cheatOption }),
             (newVal, oldVal) => {
                 if (applyingRemoteState) return;
-                saveCheckboxState();
                 for (const key in newVal) {
                     if (newVal[key] !== oldVal[key]) {
                         setCheatOption(key, newVal[key]);
@@ -411,11 +374,6 @@ const app = createApp({
                 }
             },
             { deep: true }
-        );
-
-        watch(
-            [isImitater, mindCtrl, potLeft, easyPlaceEnabled],
-            saveCheckboxState
         );
 
         function applySyncState(state) {
@@ -459,8 +417,6 @@ const app = createApp({
             }
             nextTick(() => {
                 applyingRemoteState = false;
-                // 保存收到的状态，watch 不把远端同步当成本地操作。
-                saveCheckboxState();
             });
         }
 

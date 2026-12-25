@@ -4,7 +4,7 @@ window.PGvZConnection = (() => {
     const IDLE_POLL_MS = 1000;
     const RECONNECT_MS = 3000;
 
-    function create({ isMobile, t, setResult, getInitialState, applySyncState, lineupCode, onActionResult, onDebugTarget }) {
+    function create({ t, setResult, applySyncState, lineupCode, onActionResult, onDebugTarget }) {
         const { computed, ref } = Vue;
         const clientId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
         const connected = ref(false);
@@ -115,8 +115,7 @@ window.PGvZConnection = (() => {
                     schedule(connect, ACTIVE_POLL_MS);
                 } else {
                     instance = status.instance;
-                    const state = isMobile ? undefined : getInitialState();
-                    submit('connect', { state }, true);
+                    submit('connect', {}, true);
                 }
             } catch (error) {
                 handleFailure(error, expectedGeneration, true);

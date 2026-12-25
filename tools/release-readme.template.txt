@@ -45,6 +45,8 @@ PGvZTool v{{MOD_VERSION}} for PGvZ v{{GAME_VERSION}}
 
 在游戏选项中勾选「开启作弊」，点悬浮 + 即可打开游戏内修改器。底部两键循环切换八页，重启后仍保留上次页码。地形和调试请使用网页。
 
+电脑和手机都会在启动游戏时自动恢复开关。设置保存在 mods 上一级目录下的 docs/userdata/pgvztool-settings.json，同一目录的玩家共用。旧版浏览器里的开关不会导入。退出游戏后删除此文件即可重置开关。
+
 1. 启动游戏后打开网页，等页眉显示「可操作」再使用普通功能。
 2. 点击「基础」「场地」「关卡与显示」「出怪与布阵」「地形」或「调试」切换功能页。页眉的语言选项可在中文和英文之间切换。
 3. 在「地形」页点击「读取当前地形」，再选择画笔，点击格子或拖动矩形编辑草稿。点击「实施修改」时，背景、6×9 格子与六行类型会写入当时的关卡。
@@ -221,6 +223,8 @@ Option 2: manual install
 ===== Usage Notes =====
 
 Enable cheats in the game options and click the floating + to open the in-game panel. Prev and Next cycle through eight pages. The panel remembers your page across restarts. Terrain and Debug remain available in the web console.
+
+On desktop and mobile, the game restores switches at startup. All profiles in the same save folder share docs/userdata/pgvztool-settings.json under the parent folder of mods. Old browser settings are ignored. To reset switches, exit the game and delete this file.
 
 1. Start the game, open the web console, and wait for the header to show “Ready” before using regular controls.
 2. Use the Basics, Board, Stage & Display, Spawns & Lineup, Terrain, or Debug tab to switch features. The language selector in the header switches between Chinese and English.

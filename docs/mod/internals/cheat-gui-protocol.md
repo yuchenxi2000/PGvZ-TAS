@@ -106,9 +106,7 @@ HTTP 服务以 `mods/gui/` 为 URL 根目录。URL 解码后统一斜杠，通�
 同一字段连续收到多个修改时，最后执行的值生效。窗口失焦导致游戏暂停时，连接请求可以
 先于等待常规更新的其他请求完成，快照反映连接执行时的游戏状态。
 
-每个游戏进程只在首个成功连接时应用随请求提交的 PC 恢复设置并生成快照。如果第一个页面
-未提交设置，所有页面从游戏当前状态开始。后续连接均读取快照，包括关掉所有页面后再打开。
-这一规则也适用于首次连接回包丢失后的重连。
+所有页面通过 `connect` 读取游戏当前快照。首次连接、重连和所有页面关闭后的再次连接都不写入开关。
 
 主线程在动作、选项和快照请求执行前校验页面是否已加入。未加入或已释放的页面收到
 `SessionRejected`。结果队列按页面 ID 隔离，各页可以领取自己的初始化和动作结果。
@@ -127,7 +125,7 @@ HTTP 服务以 `mods/gui/` 为 URL 根目录。URL 解码后统一斜杠，通�
 
 | kind | 附加数据 | 主线程处理 |
 |---|---|---|
-| `connect` | PC 携带 `state`，手机省略 | 加入会话并返回状态快照，仅首个成功连接可恢复设置 |
+| `connect` | 无 | 加入会话并返回状态快照，忽略旧网页提交的 `state` |
 | `apply` | `state` | 验证会话并应用选项，返回请求字段的实际状态 |
 | `snapshot` | 无 | 验证会话并读取完整状态 |
 | `action` | `name`、`args` | 按白名单转换参数，同步调用业务方法 |
@@ -174,14 +172,11 @@ HTTP 监听和处理请求的 IronPython 线程独立于这条更新路径。只
 但 `/api/poll` 要等主线程执行 `connect` 后才会返回初始化结果。游戏原生的 `/Py` 调试接口也独立于
 游戏帧更新，`PyHub.OnMessage()` 直接在 WebSocket 消息回调中执行 IronPython 代码。
 
-完整的首次同步包含 PC 设置恢复和实时状态快照。恢复可写入 `LawnApp`、`Board` 或启停脚本，
-即使省略恢复设置，快照仍会读取 `LawnApp` 上的无冷却和彩蛋模式，以及当前 `Board` 的速度。
-这些访问需在主线程执行，HTTP 线程可以读取主线程已经生成的结果。
+启动时恢复设置可写入 `LawnApp`、`Board` 或启停脚本，连接快照会读取无冷却、彩蛋模式和当前 `Board` 的速度。这些访问在主线程执行，HTTP 线程只读取已生成的结果。
 
 Windows 实测时，游戏最小化且 `RunWhenLocked` 为 `false`，前台与失焦时的 `Main.Update()`
 入口由同一条主线程执行。修改器在失焦且关闭「后台运行」时从该入口仅处理 `connect`，
-随后由原方法判断是否执行游戏更新。如果首个 PC 页面恢复了「后台运行」为开启，原方法
-会按恢复后的设置继续更新。该入口依赖平台继续调度游戏循环。
+随后由原方法判断是否执行游戏更新。该入口依赖平台继续调度游戏循环。
 
 排队中的请求可长期等待，空轮询不触发重连或重发。手机系统也可能挂起整个游戏进程，
 此时正在进行的 HTTP 请求可能停住，至恢复后继续。
@@ -189,7 +184,6 @@ Windows 实测时，游戏最小化且 `RunWhenLocked` 为 `false`，前台与�
 
 HTTP 连接失败或服务实例变更时，网页约 3 秒后重新查询状态，并用原有页面 ID 重新申请会话。
 旧动作不自动重放，已经提交但没有回包的动作显示为执行结果未确认。
-PC 的恢复设置只在每个游戏进程的首个成功连接时应用，手机通过会话快照获取状态。
 启动导入和会话初始化错误直接显示，便于排查。
 
 网络线程入队、读取或确认回包时短暂持有队列锁。主线程执行会话校验、参数转换、游戏调用和
@@ -241,12 +235,12 @@ sync_reg.push_state(cheat='freePlant')
 sync_reg.push_state(cheat=('daisyMode', 'danceMode'), weather=None)
 ```
 
-未注册的组，以及未知、私有或不可序列化的字段自动跳过。没有活动网页会话时不读取状态，也不缓存推送。已有网页重新连接时，会通过 `connect` 取得完整快照。新增组可沿用 `SyncRegistry.register()`，若要影响官方网页的控件，还需在 `applySyncState()` 接入相应的界面状态。
+未注册的组，以及未知、私有或不可序列化的字段自动跳过。没有活动网页会话时仍读取开关组以保存设置，不缓存推送。已有网页重新连接时，会通过 `connect` 取得完整快照。新增组可沿用 `SyncRegistry.register()`，若要影响官方网页的控件，还需在 `applySyncState()` 接入相应的界面状态。
 
 主线程保存每个字段最近一次更新及其原始 `revision`，包括网页提交的选项及速度变化。
 所有活动网页各自按 HTTP 轮询的修订号领取变化，按组和字段比较版本，再与快照、动作回包合并。
 部分天气状态沿用之前收到的字段。
-远端更新不回发 `apply`。PC 保存收到的复选框状态，手机只更新当前页面。
+远端更新不会触发网页回发 `apply`，各页面只更新自己的显示。
 
 ### 游戏内修改器与网页同步
 
@@ -258,7 +252,7 @@ sync_reg.push_state(cheat=('daisyMode', 'danceMode'), weather=None)
 - 面板复用 `NewLawnButton` 和两个[输入框](keyboard-input.md#修改器输入框)。开关在松手确认后用 `SyncRegistry.set_local_state()` 更新 `cheat`、`placer` 或 `weather`。从游戏状态回填图标和选项不产生第二次写入。出怪种类和布阵码保留在本地，点击动作才会提交。
 - 网页与游戏内列表共用 `gui/js/data.js`。赋值右侧为标准 JSON，游戏只用 `json.loads()` 读取数据。选择器每组最多 15 项。切换资源后清空数值草稿。
 - 两个入口共用 `GuiDispatcher.invoke_action()` 的动作表、参数校验和枚举转换。游戏内调用直接在主线程执行，收到同步结果后调用 `publish_state()`。网页仍先走会话校验。面板读取实时速度用 `SpeedControl.current()`，不会改变网页的推送基准。
-- `set_local_state()` 记录本次游戏进程中经面板操作过的字段。网页首次连接时，恢复本地设置会跳过这些字段，快照返回游戏中的实际值。之后网页主动发送的 `apply` 照常生效。PC 仍由网页保存收到的设置。
+- 游戏内开关与网页共用[开关设置文件](#开关设置文件)。
 
 安装钩子时关闭已有的原生自动收集、房主无敌钩子，并拦截玩家资料载入时重新开启原生自动收集的调用。后台运行字段立即写入 `Main.RunWhenLocked`，失焦时仍通过现有钩子应用。
 
@@ -347,8 +341,7 @@ sync_reg.push_state(cheat=('daisyMode', 'danceMode'), weather=None)
 不额外调用 `UpdateReanim()` 推进动画，也不修改已有子弹。
 随后返回实际快照，不调用 `PickBackground()`、出怪重建或已有对象重建。
 
-地形不注册到 `SyncRegistry`，不写入 localStorage，也不作为 PC 恢复设置推送；没有逐帧
-重设地形的脚本。这是对当前 Board 的一次赋值，后续游戏自身的存档或换轮行为仍按原生
+地形不注册到 `SyncRegistry`，也不写入开关设置文件。没有逐帧重设地形的脚本。这是对当前 Board 的一次赋值，后续游戏自身的存档或换轮行为仍按原生
 逻辑处理。具体字段的影响见[场景、格子地形与行类型](../../game-mechanics/other/background-and-terrain.md)。
 
 ### 主线程处理入口
@@ -373,29 +366,13 @@ sync_reg.push_state(cheat=('daisyMode', 'danceMode'), weather=None)
 
 ## 状态同步策略
 
-### PC 端：推送模式
+### 开关设置文件
 
-GUI 会将修改选项和放置器中的布尔开关保存到 `localStorage` 的 `pgvz-gui-checkbox-state` 项。
-PC 页面启动时先读取保存值；缺失字段使用代码默认值。每次初始化（包括断线重连）都通过
-`getInitialState()` 获取 `cheatOption` 和 `placer`，作为 `connect` 的 `state`。每个游戏进程
-仅接受首个成功连接随附的恢复设置，后续页面都读取游戏当前状态。
-因此首次初始化前长期暂停或断线不会丢失恢复设置，回包丢失也不会导致重复覆盖。
+`pgvztool/settings.py` 的 `SwitchSettings` 管理 `applicationStoragePath/docs/userdata/pgvztool-settings.json`。同一存档目录的所有玩家共用该文件。后台导入仅绑定对象。主线程首次调用 `GuiDispatcher.run_pending()` 时，在处理队列之前加载一次，即使没有任何网页请求或当前只能处理连接也会执行。
 
-用户修改需要持久化的开关时立即保存，不等待游戏执行。`applySyncState()` 处理成功的
-同步结果和有效的推送；远端更新期间 watcher 不保存或发回设置，待 Vue 更新完成后统一保存同步状态。
-因此不存在用初始化失败、拒绝或迟到旧连接的快照覆盖 localStorage 的路径。
-
-用户勾选复选框时，`watch(cheatOption)` 检测变化，通过 `setCheatOption(key, value)` 发送：
-
-```javascript
-applyState({ cheat: { [key]: value } });
-```
-
-### 手机端：拉取模式
-
-手机浏览器可能被系统杀死后台页面，导致 GUI 内存状态丢失。手机端不读取或写入上述
-`localStorage` 项，并始终将游戏内状态视为权威状态。HTTP 服务就绪后，GUI 通过不带
-`state` 的 `connect` 请求拉取游戏状态。如果 HTTP 服务暂时不可访问，页面会重试。
+- 文件包含 `cheat` 和 `placer` 两组。前者保存 `CheatOption.to_dict()` 中的布尔开关，后者仅保存 `PLACER_FLAGS` 中的 `imitater`、`mindCtrl`、`potReverse`、`easyPlaceEnabled`。恢复时跳过未知字段、非布尔值及与默认值相同的字段。设置文件缺失或无法解析时保留模组默认值。
+- 网页提交 `apply`，面板调用 `set_local_state()`，键盘彩蛋通过 `push_state()` 报告变化。注册表回读已生效的值，按字段更新缓存。开关变更时写入同目录临时文件，关闭后调用 `File.Move(temp, path, True)` 替换。写入失败会记录错误，当前操作仍生效，下次更新开关时重试。
+- 电脑与手机网页都只读取连接快照。旧 `localStorage` 项 `pgvz-gui-checkbox-state` 不再读写或导入。网页语言仍保存在浏览器，游戏内页码继续使用独立文件。
 
 ## 如何新增一个修改选项
 
@@ -424,10 +401,9 @@ def xxx(self, value):
 
 在 `gui/js/options.js` 的对应 `switchGroups` 分组中添加 `'xxx'`。`optionConfig` 会自动从所有分组生成，`CheckGroupCard` 也会自动创建复选框，因此不需要再手写一份控件。随后在 `gui/js/i18n.js` 的中英文 `options` 中分别添加显示名称。
 
-`createCheatOptions(savedCheatState, isMobile)` 在生成完整 `optionConfig` 后按平台过滤显示
+`createCheatOptions(isMobile)` 在生成完整 `optionConfig` 后按平台过滤显示
 分组：手机端隐藏不起作用的“后台运行”，电脑端隐藏原生没有遮挡的“去除立绘遮挡”。
-隐藏不移除同步字段。“去除立绘遮挡”属于“常用修改”，前后端均默认开启；手机首次连接
-仍拉取游戏当前选项，PC 已保存的显式选项值仍按原有恢复规则处理。原生平台和立绘范围见[图鉴立绘遮挡](../../game-mechanics/other/almanac-portrait-censorship.md)。
+隐藏不移除同步字段。“去除立绘遮挡”属于“常用修改”，前后端均默认开启；连接时各平台均拉取游戏当前选项。原生平台和立绘范围见[图鉴立绘遮挡](../../game-mechanics/other/almanac-portrait-censorship.md)。
 
 ### 3. 通信流程
 
