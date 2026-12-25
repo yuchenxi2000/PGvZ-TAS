@@ -84,8 +84,8 @@ const app = createApp({
 
         const activeTab = ref('player');
         const speedControls = reactive([
-            { scope: 'global', action: 'setGlobalSpeed', presets: ['0.1', '0.2', '0.5', '1', '2', '5', '10'] },
-            { scope: 'board', action: 'setBoardSpeed', presets: ['0.5', '1', '2', '3'] },
+            { scope: 'global', action: 'setGlobalSpeed', presets: ['0.1', '0.2', '0.25', '0.5', '1', '2', '5', '10'] },
+            { scope: 'board', action: 'setBoardSpeed', presets: ['0.25', '0.5', '1', '2', '3'] },
         ].map(control => ({ ...control, current: null, draft: '', pending: null, errorKey: '' })));
         const selectedMusicTune = ref('');
         const musicTunes = [

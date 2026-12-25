@@ -479,6 +479,26 @@ class InGameMenuTests(unittest.TestCase):
         self.dispatcher.invoke_action.assert_called_with('removeGridItems', dict(
             row=-1, col=-1, gridItemType=self.placer.gridItemType))
 
+    def test_native_menu_controls_and_quarter_speed_presets(self):
+        self.go(0)
+        common = {key for _, key, _ in self.home.cells}
+        self.assertTrue({'#autoCollect', '#noCooldown', '#wontLose', '#runBackground'} <= common)
+        self.go(3)
+        stage = {key for _, key, _ in self.home.cells}
+        self.assertTrue({'winLevel', 'global=0.25', 'global=0.5', 'global=1'} <= stage)
+        self.press('global=0.25')
+        self.dispatcher.invoke_action.assert_called_once_with('setGlobalSpeed', {'value': '0.25'})
+        self.press('board=0.25')
+        self.dispatcher.invoke_action.assert_called_once()
+        self.app.mBoard = object()
+        self.speed['global'] = dict(numerator=1, denominator=4)
+        self.speed['board'] = dict(id=7, numerator=1, denominator=1)
+        self.home.build()
+        self.assertEqual([key for _, key, style in self.home.cells if style == 'selected'],
+                         ['global=0.25', 'board=1'])
+        self.press('board=0.25')
+        self.dispatcher.invoke_action.assert_called_with('setBoardSpeed', {'value': '0.25', 'boardId': 7})
+
     def test_speed_and_save_confirmation(self):
         self.app.mBoard = object()
         self.speed['board'] = dict(id=42, numerator=1, denominator=2)

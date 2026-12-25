@@ -242,8 +242,8 @@ TOOLS = (
     (('placeMower', '放置割草机', 'Place Mowers'), ('startMower', '启动割草机', 'Start Mowers'),
      ('infiniteMowers', '无限割草机', 'Infinite Mowers'), ('removeMowers', '移除割草机', 'Clear Mowers')),
 )
-GLOBAL_PRESETS = ('0.1', '0.2', '0.5', '1', '2', '5', '10')
-BOARD_PRESETS = ('0.5', '1', '2', '3')
+GLOBAL_PRESETS = ('0.1', '0.2', '0.25', '0.5', '1', '2', '5', '10')
+BOARD_PRESETS = ('0.25', '0.5', '1', '2', '3')
 
 
 def placement_action(key, values):

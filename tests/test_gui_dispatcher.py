@@ -748,6 +748,23 @@ class GuiDispatcherTests(unittest.TestCase):
         self.assertEqual(board_fraction['value']['state']['speed']['board'],
                          {'id': board_id, 'numerator': 6, 'denominator': 4})
 
+    def test_quarter_speed_presets_change_only_the_target_scope(self):
+        self.submit('snapshot')
+        self.run_tasks()
+        initial = self.results()[0]['value']['state']['speed']
+        board_id = initial['board']['id']
+        self.dispatch('setBoardSpeed', {'boardId': board_id, 'value': '0.25'})
+        self.submit('snapshot')
+        self.dispatch('setGlobalSpeed', {'value': '0.25'})
+        self.submit('snapshot')
+        self.run_tasks()
+        _, board_only, _, both = self.results()
+        quarter = {'numerator': 1, 'denominator': 4}
+        self.assertEqual(board_only['value']['state']['speed'],
+                         {'global': initial['global'], 'board': dict(quarter, id=board_id)})
+        self.assertEqual(both['value']['state']['speed'],
+                         {'global': quarter, 'board': dict(quarter, id=board_id)})
+
     def test_speed_snapshot_tracks_board_changes_and_rejects_state_writes(self):
         self.submit('snapshot')
         self.run_tasks()

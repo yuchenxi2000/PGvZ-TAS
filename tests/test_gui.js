@@ -672,6 +672,23 @@ test('changing rounds clears the old table and a late automatic read respects ma
     assert.equal(http.sent.length, sent);
 });
 
+test('quarter speed presets target the global and level controls independently', () => {
+    const gui = loadGui();
+    const [global, board] = gui.model.speedControls;
+    const http = gui.bootstrap({ speed: {
+        global: { numerator: 1, denominator: 1 }, board: { id: 7, numerator: 1, denominator: 1 },
+    } });
+    for (const control of [global, board]) {
+        assert.ok(control.presets.includes('0.25'));
+        gui.model.applySpeed(control, '0.25');
+    }
+    const [first, second] = http.sent.slice(-2);
+    assert.equal(first.name, 'setGlobalSpeed');
+    assert.deepEqual(first.args, { value: '0.25' });
+    assert.equal(second.name, 'setBoardSpeed');
+    assert.deepEqual(second.args, { value: '0.25', boardId: 7 });
+});
+
 test('speed controls display actual custom ratios and preserve drafts during external updates', () => {
     const gui = loadGui();
     const model = gui.model;
@@ -683,7 +700,8 @@ test('speed controls display actual custom ratios and preserve drafts during ext
     assert.equal(model.currentSpeedLabel(global), '1/4×');
     assert.equal(model.currentSpeedLabel(board), '3/2×');
     assert.equal(model.combinedSpeed.value, '0.375×');
-    assert.ok(global.presets.every(preset => !model.speedPresetSelected(global, preset)));
+    assert.deepEqual(Array.from(global.presets).filter(p => model.speedPresetSelected(global, p)), ['0.25']);
+    assert.ok(board.presets.every(preset => !model.speedPresetSelected(board, preset)));
 
     global.draft = '1/3';
     const sent = http.sent.length;
