@@ -1,5 +1,11 @@
 # 更新日志
 
+## [unreleased]
+
+### 文档
+
+- 在 [AGENTS.md](AGENTS.md) 中记录 GitHub 正式版的打包、推送、打标签、附件校验和发布流程，补充 Release 标题与说明的写法。
+
 ## [2.0.1] - 2026-12-27
 
 ### 修改
@@ -706,6 +712,7 @@
 - 修复安卓部分区域无法自动收集、移除天尸诅咒不完整，以及过长命令结果挤出网页界面的问题。
 - 进入月夜无尽前检查屋顶无尽存档，避免未经提示直接覆盖。
 
+[unreleased]: https://github.com/yuchenxi2000/PGvZ-TAS/compare/v2.0.1...main
 [2.0.1]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v2.0.1
 [2.0.0]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v2.0.0
 [1.20.1]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.20.1

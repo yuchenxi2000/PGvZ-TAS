@@ -13,6 +13,22 @@ The mod has its own version number and supports only the latest game versions de
 - Include an `[unreleased]` link only while that section exists. Use `/compare/<latest-release-tag>...main` so the comparison follows the latest commit pushed to `main`. Use the exact GitHub release tag as the base, for example `/compare/1.18.2...main`.
 - Do not update the mod version for ordinary unreleased changes. When publishing a new version, rename the current `[unreleased]` section to `[<version>] - <date>`, update `MOD_VERSION` in `pgvz/version.py` to the same version, and replace the `[unreleased]` comparison link with the new version's release link. Leave neither an `[unreleased]` section nor its link in the release commit. Recreate both when recording a subsequent change for the next version.
 
+### Stable GitHub releases
+
+Follow the [v2.0.1 release](https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v2.0.1) as a reference. For a request limited to committing and packaging, stop after step 2. When asked to publish an existing build, verify its commit and ZIP and continue from step 3.
+
+1. Review changes since the last release and apply the versioning rules above. Use the local release date (`YYYY-MM-DD`) and the tag `v<version>`. Run `python -m unittest discover -s tests`, `node --test tests/test_gui.js`, and `git diff --check`. Verify the changelog headings and links, then commit on `main` as `发布 <version>`.
+2. From the clean release commit, run `python tools/build-release.py` for the [offline package](docs/mod/internals/release-packaging.md). Test the ZIP integrity, check the packaged version and README, and verify the web UI loads bundled Vue and Element Plus assets. Record the commit SHA and ZIP SHA-256.
+3. Check `origin`, remote `main`, existing tags and GitHub releases (including drafts). Create a lightweight tag with `git tag v<version> <release-commit>` and push both refs with `git push --atomic origin main v<version>`. Verify both point to the release commit. On retry, reuse matching tags and drafts. Never force-push or overwrite a conflicting release.
+4. Create a draft GitHub Release for that tag using the format below. Upload the verified `dist/PGvZTool_v<version>_for_PGvZ_v<game-version>.zip`. Check the uploaded filename, size and SHA-256 against the local ZIP before publishing. If GitHub provides no digest, download the asset and compare its hash.
+5. Publish as the latest stable release with prerelease disabled. Verify the public release, opening sentence and download link. Return both the release page and direct ZIP link to the user.
+
+#### Release notes
+
+- Review recent releases. Use the title `PGvZTool v<version> for PGvZ v<game-version>` with the same versions as the ZIP.
+- Start with one short Chinese sentence summarizing the main user-visible change. The v2.0.1 opening was “本次更新主要规范了游戏内面板和网页端的中英文名称。” Add prominent usage or upgrade notes immediately afterward when players need to take action.
+- Adapt the release's changelog section into concise Chinese bullets under relevant second-level headings such as `## 新增`, `## 修改`, `## 修复` and `## 文档`. Omit empty sections and internal workflow details. Convert repository-relative links to absolute links pinned to the release tag, e.g. `https://github.com/yuchenxi2000/PGvZ-TAS/blob/v<version>/docs/technical-report.md`.
+
 ### Documentation and reverse engineering
 
 - Maintain a single Chinese [technical report](docs/technical-report.md) for the current design across releases. Update it in the same change whenever the architecture, design rationale, or key trade-offs change, including in minor and patch releases. Keep the path stable and use Git history for older designs. Do not create per-version copies or pin the report to a release number.
