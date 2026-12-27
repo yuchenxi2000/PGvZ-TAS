@@ -358,7 +358,7 @@ class Placer(Serializable):
             if board.mPlantRow[row1] != Lawn.PlantRowType.Pool:  # 泳池不要搭梯
                 for col1 in range(1, NCol):  # 最后一排不要搭梯
                     plantPumpkin = board.GetTopPlantAt(col1, row1, Lawn.TopPlant.OnlyPumpkin)
-                    if plantPumpkin is not None and board.GetLadderAt(col1, row1) is None:  # 没南瓜，或已经有梯子不要搭梯
+                    if plantPumpkin is not None and board.GetLadderAt(col1, row1) is None:  # 只给没有梯子的南瓜头搭梯
                         board.AddALadder(col1, row1)
 
     def RemoveGridItemOnBoard(self, row: int, col: int, gridItemType: Lawn.GridItemType):
@@ -366,7 +366,7 @@ class Placer(Serializable):
         board = lawnApp.mBoard
         if board is None:
             return
-        # 虽然宝石迷阵里的弹坑并不是场地物品，还是把它移除了吧
+        # 「僵尸迷阵」和「僵尸迷阵 旋风」的弹坑不属于场地物品，需要单独移除
         if gridItemType == Lawn.GridItemType.Crater and lawnApp.mGameMode in (Lawn.GameMode.ChallengeBeghouled, Lawn.GameMode.ChallengeBeghouledTwist):
             challenge = board.mChallenge
             challenge.BeghouledClearCrater(40)

@@ -80,5 +80,5 @@ PGvZ 1.4.5 经典布局下，首行普通僵尸在平地的碰撞框顶端约为
 因此绘制编号时要在 `SeedPacket.BeginDraw()` 之前重新应用对应布局的传送带裁剪。手机版使用
 `Constants.ConveyorBeltClipRect`。电脑版使用 `(90, 0, IMAGE_CLASSIC_CONVEYORBELT.GetCelWidth() - 1, BOARD_HEIGHT)`。
 编号绘制完成后恢复原裁剪区。
-老虎机关卡会在 `SeedPacket.DrawBackground()` 中改用 `Challenge.SlotMachineRect()` 的横向布局，
+「拉霸」关卡会在 `SeedPacket.DrawBackground()` 中改用 `Challenge.SlotMachineRect()` 的横向布局，
 不适用普通种子栏坐标。

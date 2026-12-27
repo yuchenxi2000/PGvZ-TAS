@@ -356,7 +356,7 @@ def ScriptMushroomAwake():
 script_mushroom_awake = script_manager.Register(ScriptMushroomAwake, runmode=ScriptRunMode.FOREVER)
 script_mushroom_awake.Off()
 
-# 自动补货
+# 花园自动补货
 def ScriptAutoRestock():
     player_info = GetLawnApp().mPlayerInfo
     for item, bulk_item in (

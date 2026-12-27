@@ -5,7 +5,7 @@
 | 路径 | 内容 |
 | --- | --- |
 | `docs/userdata/users.dat` | 玩家档案索引，记录玩家 ID 列表和当前玩家名 |
-| `docs/userdata/user{playerId}.dat` | 玩家进度、金币、解锁、成就、禅境花园和部分选项 |
+| `docs/userdata/user{playerId}.dat` | 玩家进度、金币、解锁、成就、休闲花园和部分选项 |
 | `docs/userdata/game{playerId}_{gameMode}.dat` | 关卡续玩状态。创意关卡有定义时，用关卡 CRC 的八位大写十六进制表示替代 `gameMode` |
 | `docs/userdata/tas_saves/{playerId}_{gameMode}_{frame}.dat` | TAS 快照，使用原生关卡存档的序列化。创意关卡有定义时也用 CRC 替代 `gameMode`。`frame` 是 `Board.mMainCounter` |
 

@@ -33,7 +33,7 @@ Opening the panel pauses combat. **Minimize** restores the previous pause state.
 | 1 · Essentials | Resources, progress, planting, combat and tools |
 | 2 · Abilities | Plant and zombie abilities, game modes and TAS |
 | 3 · Placement | Seed slots, plants, zombies, items, drops and Easy Place |
-| 4 · Cleanup & Tools | Clear selected cells or the whole board, manage mowers |
+| 4 · Cleanup & Tools | Clear selected cells or the whole board, manage lawn mowers |
 | 5 · Display & Extras | Weather, visibility, timers, health bars and Easter eggs |
 | 6 · Stage & Speed | Levels, saves, music, global speed and level speed |
 | 7 · Zombie Spawns | Natural or forced spawns, wave list and refill |

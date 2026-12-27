@@ -1,6 +1,6 @@
-# 巨人投掷小鬼机制
+# 巨人僵尸投掷小鬼僵尸的机制
 
-本文依据 PGvZ 1.4.3 的反编译源码，记录巨人僵尸触发投掷、创建空中小鬼、计算
+本文依据 PGvZ 1.4.3 的反编译源码，记录巨人僵尸触发投掷、创建小鬼僵尸、计算
 投掷轨迹以及小鬼落地的完整过程，并说明修改器如何让三叶草吹走空中小鬼。
 
 ## 投掷触发条件
@@ -72,7 +72,7 @@ mPosX -= mVelX
 原版 `Zombie.IsFlying` 只识别气球和螺旋桨相关阶段，不识别 `ImpGettingThrown`，所以
 原版 `Plant.BlowAwayFliers` 不会处理巨人刚投出的空中小鬼。
 
-启用“空中小鬼僵尸可吹走”后，`Plant.BlowAwayFliers` 钩子先执行原方法，保留三叶草
+启用“空中小鬼可吹走”后，`Plant.BlowAwayFliers` 钩子先执行原方法，保留三叶草
 的全部原生效果，再遍历场上僵尸。对于类型为 `ZombieType.Imp`、阶段恰好为
 `ZombiePhase.ImpGettingThrown` 且仍存活的对象，钩子只设置 `mBlowingAway = true`，
 不修改小鬼原有的水平速度、垂直速度、高度或阶段。

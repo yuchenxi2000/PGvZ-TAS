@@ -1,5 +1,5 @@
 """
-泳池无尽经典十二炮自动脚本
+「泳池(无限)」经典十二炮自动脚本
 如果没有摆阵型，本脚本会自动摆阵型，然后跳到4002flags
 """
 import sys
@@ -77,7 +77,7 @@ def DealDelayCherryPos(wave: int):
                 zombieHealthBelow += zombieHealth
     return 2 if zombieHealthAbove > zombieHealthBelow else 5
 
-# 处理偷家气球
+# 处理接近房屋的气球僵尸
 def BlowBalloonZombieBehind():
     for zombie in IterAliveZombies():
         if zombie.mZombieType == Lawn.ZombieType.Balloon and zombie.mPosX < 80:
@@ -118,14 +118,14 @@ def RunPE12():
     # 备份存档
     SurvivalBackupGame()
 
-    # 自动吹气球
+    # 自动吹走气球僵尸
     script_manager.RunInThread(BlowBalloonZombieBehind)
     
     # 发炮类
     cob_manager = CobManager()
 
     for wave in range(1, 21):
-        # 关底冰消珊瑚
+        # 关底用寒冰菇消珊瑚
         if wave == 20:
             yield from Prejudge(-300, wave)
             Card(Lawn.SeedType.Iceshroom, 1, 1)
@@ -134,7 +134,7 @@ def RunPE12():
         # 每关预判
         yield from Prejudge(-199, wave)
 
-        # 关底炮炸珊瑚
+        # 关底用玉米加农炮炸珊瑚
         # if wave in (20, ):
         #     yield from Until(-150)
         #     cob_manager.Fire(4, 7)
@@ -143,7 +143,7 @@ def RunPE12():
         yield from Until(341 - 373)
         cob_manager.Fire((2, 8.8), (5, 8.8))
 
-        # 旗帜波加樱桃消延迟
+        # 旗帜波用樱桃炸弹消除延迟
         if wave in (10, ):
             yield from Until(399 - 100)
             if board.mZombieCountDown > 200 and board.mCurrentWave == wave:

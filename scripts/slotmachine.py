@@ -1,5 +1,5 @@
 """
-自动通关老虎机
+自动通关「拉霸」
 理论上只需要转出四个三阳光便可通关
 """
 import sys
@@ -20,13 +20,13 @@ import Lawn
 import Sexy
 from pgvz import *
 
-# 老虎机永远三阳光。必须要用完整的SeedType类型、不能用int。类方法、第一个参数是对象
+# 让「拉霸」每次都转出三个阳光图案。必须要用完整的SeedType类型、不能用int。类方法、第一个参数是对象
 # 理论上可以通过操纵随机数，或者凭运气达到同样的效果，这里就直接设置卡片了
 @LawnMod.MonoModUtils.HookTo(Lawn.SeedPacket.PickNextSlotMachineSeed)
 def SeedPacket__PickNextSlotMachineSeed(orig, seed_packet: Lawn.SeedPacket):
     seed_packet.mSlotMachiningNextSeed = Lawn.SeedType.SlotMachineSun
 
-# 自动转老虎机
+# 自动拉动「拉霸」的摇杆
 def SlotMachinePullHandle():
     board = GetBoard()
     gameConst = Sexy.Constants
@@ -35,5 +35,5 @@ def SlotMachinePullHandle():
         handleY = int(gameConst.Challenge_SlotMachineHandle_Pos.mY + 0.5 * gameConst.Challenge_SlotMachineHandle_Pos.mHeight)
         board.MouseDown(handleX, handleY, 1)
 
-# 老虎机
+# 拉霸
 script_slotmachine = script_manager.Register(SlotMachinePullHandle, gamemode=Lawn.GameMode.ChallengeSlotMachine)

@@ -1,5 +1,5 @@
 """
-自动锤僵尸
+「打僵尸」自动脚本
 """
 import sys
 import System
@@ -17,7 +17,7 @@ sys.path.append(modsDirPath)
 import Lawn
 from pgvz import *
 
-# 自动锤僵尸
+# 自动用锤子攻击僵尸
 def WhackZombie():
     board = GetBoard()
     for zombie in IterAliveZombies():
@@ -34,7 +34,7 @@ def WhackZombie():
     if len(grave_list) > 0:
         Card(Lawn.SeedType.Gravebuster, grave_list[0][1] + 1, grave_list[0][0] + 1)
 
-# 锤僵尸
+# 判断当前关卡是否使用「打僵尸」玩法
 def IsWhackAZombie():
     return GetLawnApp().IsWhackAZombieLevel()
 

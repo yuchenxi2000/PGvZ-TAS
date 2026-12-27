@@ -1,5 +1,5 @@
 """
-宝石迷阵系列自动脚本
+「僵尸迷阵」和「僵尸迷阵 旋风」自动脚本
 """
 import sys
 import System
@@ -17,7 +17,7 @@ sys.path.append(modsDirPath)
 import Lawn
 from pgvz import *
 
-# 宝石迷阵自动操作类
+# 僵尸迷阵系列自动操作类
 class Beghouled:
     def __init__(self):
         self.NRow = 5
@@ -108,7 +108,7 @@ class Beghouled:
 
 
 beghouled = Beghouled()
-# 宝石迷阵升级植物
+# 僵尸迷阵系列升级植物
 def BeghouledUpgradePlant():
     Card(Lawn.SeedType.Repeater, 1, 9)
     Card(Lawn.SeedType.Fumeshroom, 1, 9)
@@ -126,7 +126,7 @@ def ScriptBeghouled():
     beghouled.Fill(board)
     beghouled.doValidMove(board)
 
-# 宝石迷阵
+# 僵尸迷阵
 script_beghouled = script_manager.Register(ScriptBeghouled, gamemode=Lawn.GameMode.ChallengeBeghouled)
-# 宝石迷阵旋风
+# 僵尸迷阵 旋风
 script_beghouled_twist = script_manager.Register(ScriptBeghouledTwist, gamemode=Lawn.GameMode.ChallengeBeghouledTwist)

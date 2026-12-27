@@ -206,10 +206,10 @@ PGvZ 1.4.3 的五个 `*ConvertorV1` 私有子类分别注册一套双向编号�
 | 类别 | 编号示例 |
 |---|---|
 | 植物 | `0` 豌豆射手、`1` 向日葵、`3` 坚果、`5` 寒冰射手、`47` 玉米加农炮 |
-| 僵尸 | `0` 普通、`1` 旗帜、`2` 路障、`4` 铁桶、`23` 巨人、`24` 小鬼 |
-| 场景 | `0` 白天、`1` 黑夜、`2` 泳池、`3` 雾夜、`4` 屋顶、`5` 僵王场景 |
-| 子弹 | `0` 豌豆、`1` 寒冰豌豆、`6` 火球、`10` 玉米粒、`11` 玉米炮弹、`12` 黄油 |
-| 音乐 | `0` 无、`1` 白天、`2` 黑夜、`3` 泳池、`4` 雾夜、`5` 屋顶 |
+| 僵尸 | `0` 普通僵尸、`1` 旗子僵尸、`2` 路障僵尸、`4` 铁桶僵尸、`23` 巨人僵尸、`24` 小鬼僵尸 |
+| 场景 | `0` 白天、`1` 黑夜、`2` 泳池、`3` 浓雾、`4` 屋顶、`5` 月夜场景 |
+| 子弹 | `0` 豌豆、`1` 寒冰豌豆、`6` 火球、`10` 玉米粒、`11` 玉米加农炮弹、`12` 黄油 |
+| 音乐 | `0` 无、`1` 白天、`2` 黑夜、`3` 泳池、`4` 浓雾、`5` 屋顶 |
 
 植物卡还有三段偏移编码：
 
@@ -247,8 +247,8 @@ PGvZ 1.4.3 的五个 `*ConvertorV1` 私有子类分别注册一套双向编号�
 | `StartingSun` | `50` | 初始阳光 |
 | `StartingWave` | `0` | 开始时的当前波次，下标从零开始 |
 | `StartingTime` | `1800` | 第一波倒计时，单位为游戏更新次数 |
-| `AllowedZombies` | `null` | 允许参与随机选取的僵尸编号；空时默认普通、路障、铁桶 |
-| `SpawnFlagZombie` | `true` | 旗帜波是否加入旗帜僵尸 |
+| `AllowedZombies` | `null` | 允许参与随机选取的僵尸编号；空时默认普通僵尸、路障僵尸、铁桶僵尸 |
+| `SpawnFlagZombie` | `true` | 旗帜波是否加入旗子僵尸 |
 | `MaxPlainZombiesPerFlag` | `8` | 旗帜波最多预先加入的普通僵尸数量 |
 
 `InitPlantColumn` 必须在 `0..9` 内，波数、旗帜间隔、开始波次和开始倒计时不得为负数。
@@ -322,7 +322,7 @@ PGvZ 1.4.3 的五个 `*ConvertorV1` 私有子类分别注册一套双向编号�
 |---|---|
 | `MustHaveZombie` | `Zombies` 为 `[[波次, [僵尸编号...]], ...]`，在波次生成阶段强制加入；`ZombiesInRow` 为 `[[波次, 僵尸编号, 行], ...]`，在实际刷新时固定行。波次从零开始。 |
 | `ManualZombieCountDown` | `Zombies` 为 `[[波次, 下一波倒计时, 血量推进阈值], ...]`；第三项可省略，默认 `0`。它覆盖当前波生成后的推进条件。 |
-| `BungeeBlitz` | 存在时启用蹦极闪电战的生成、落地和投放分支；`ShowHugeFlagAdvice` 控制大波提示。 |
+| `BungeeBlitz` | 存在时启用飞贼闪击战的生成、落地和投放分支；`ShowHugeFlagAdvice` 控制大波提示。 |
 | `InvisibleZombie` | 无字段；存在时使用隐形僵尸的绘制和影子规则。 |
 
 ### 8.3 属性覆盖
@@ -382,9 +382,9 @@ ScaleZombie、ScaleHealth
 | `RainingSeeds` | 天降卡片。`AllowedPlants` 为 `[[植物编号, 权重], ...]`；`MinPrepareTime`、`MaxPrepareTime` 控制掉落间隔。不能与 `VaseLevel` 共存。 |
 | `SlotMachineLevel` | 拉霸机。`TargetSunCount` 是获胜目标；`AllowedPlants` 的短格式是 `[植物编号, 固定权重]`，完整格式是 `[植物编号, 初始权重, 最终权重, 植物数量起点, 植物数量终点]`。不能与 `SeedBank`、`ConveyorBelt`、`ManualZombiePoint` 共存。 |
 | `SurvivalLevel` | 生存模式。`Endless`、`Stages`、`MaxRandomZombieTypeCount` 控制阶段；`Zombies` 可为各僵尸设置价值、出现波次和动态权重；`MustHaveZombieGroup` 设置必选组；`AcceleratedPricing` 启用加速涨价。 |
-| `VaseLevel` | 砸罐子。`MinColumn`、`MaxColumn` 限定列；`PlantVases`、`ZombieVases` 为 `[[类型, 数量], ...]`；`NumPlantVases`、`NumZombieVases` 调整罐子外观类型数量。 |
+| `VaseLevel` | 花瓶终结者。`MinColumn`、`MaxColumn` 限定列；`PlantVases`、`ZombieVases` 为 `[[类型, 数量], ...]`；`NumPlantVases`、`NumZombieVases` 调整花瓶外观类型数量。 |
 | `IZombieLevel` | 我是僵尸。`Limit` 控制随机放置植物使用的最大列数；`PlantInSquare` 为 `[[植物, x, y], ...]`；`PlantInRow` 为 `[[植物, 数量, 行], ...]`，行写 `-1` 时可覆盖全部行。 |
-| `WhackAZombieLevel` | 锤僵尸。可设置初始/最低墓碑数、出怪间隔、六阶段的双出/三出概率，以及各僵尸的阶段权重、是否参与三出和末波。 |
+| `WhackAZombieLevel` | 打僵尸。可设置初始/最低墓碑数、出怪间隔、六阶段的双出/三出概率，以及各僵尸的阶段权重、是否参与三出和末波。 |
 | `WallnutBowlingLevel` | 无字段；存在时启用坚果保龄球规则。通常还需要配置 `ConveyorBelt` 提供坚果。 |
 
 系统只显式检查少数组件冲突，并没有统一的“主模式只能有一个”限制。若同时加入多个大型玩法

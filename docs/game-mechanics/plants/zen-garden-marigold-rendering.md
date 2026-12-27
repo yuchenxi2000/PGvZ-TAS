@@ -1,6 +1,6 @@
-# 禅境花园金盏花花色渲染
+# 休闲花园金盏花花色渲染
 
-本文保留旧版禅境花园金盏花全部显示为白色的原因和历史修复，并记录本地 PGvZ 1.4.3
+本文保留旧版休闲花园金盏花全部显示为白色的原因和历史修复，并记录本地 PGvZ 1.4.3
 反编译源码核对结果：金盏花改用 Spine 动画后，旧花色着色逻辑已无效，修改器已移除
 `ZenGarden.PlacePottedPlant` 花色修复 Hook。本次为静态源码核对，未在游戏中实测。
 
@@ -36,7 +36,7 @@ Spine 动画或实现新的着色方式。
 
 ## 旧版：数据与颜色范围
 
-禅境花园盆栽保存在 `PlayerInfo.mPottedPlant` 中。每个 `PottedPlant` 的
+休闲花园盆栽保存在 `PlayerInfo.mPottedPlant` 中。每个 `PottedPlant` 的
 `mDrawVariation` 记录绘制变种；金盏花使用 `DrawVariation.MarigoldWhite` 至
 `DrawVariation.MarigoldLightGreen`（枚举值 2 至 12），共 11 种花色。
 
@@ -47,7 +47,7 @@ Spine 动画或实现新的着色方式。
 
 ## 旧版：场上植物丢失花色的原因
 
-进入禅境花园时，`ZenGarden.ZenGardenInitLevel` 会通过
+进入休闲花园时，`ZenGarden.ZenGardenInitLevel` 会通过
 `ZenGarden.PlacePottedPlant` 把盆栽存档逐个实例化为场上的 `Plant`。旧版
 实现会设置金盏花的动画和生长阶段，却没有将 `PottedPlant.mDrawVariation` 应用到新建的
 `Plant.mBodyReanimID`。场上的植物由 `Plant.Draw` 直接绘制这份动画，所以花瓣沿用资源的

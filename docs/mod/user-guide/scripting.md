@@ -69,7 +69,7 @@ Android 上有时不手动设置路径也能导入，但为了让同一脚本兼
 
 ### 2. 第一个自动操作脚本
 
-下面的脚本在泳池无尽第一波刷新前 100 帧尝试种下一株向日葵。进入关卡前需要手动把
+下面的脚本在「泳池(无限)」第一波刷新前 100 帧尝试种下一株向日葵。进入关卡前需要手动把
 向日葵选入卡槽。
 
 ```python
@@ -314,7 +314,7 @@ yield from SelectCards(
 )
 ```
 
-`selectRose` 控制选卡界面的额外钉耙/玫瑰刺客选项。卡片数量仍必须满足当前关卡的选卡
+`selectRose` 控制选卡界面的额外钉耙/萝丝选项。卡片数量仍必须满足当前关卡的选卡
 要求。
 
 #### `LetsRock()`
@@ -378,11 +378,11 @@ Shovel(1, 1)
 | `gvar.doPassedOp` | 为 `False` 时，部分框架操作会取消已经错过的动作；设为 `True` 可保留传统框架“立即补做”的行为。默认 `False`。 |
 | `gvar.opCanceled` | 只读属性，等于 `timePassed and not doPassedOp`。 |
 
-### 5. 玉米炮
+### 5. 玉米加农炮
 
 #### `CobManager()`
 
-创建玉米炮管理器。`Fire` 会重新扫描场上的存活玉米炮，并按扫描顺序使用已经恢复的炮：
+创建玉米加农炮管理器。`Fire` 会重新扫描场上的存活玉米加农炮，并按扫描顺序使用已经恢复的炮：
 
 ```python
 cob_manager = CobManager()
@@ -397,7 +397,7 @@ cob_manager.Fire([(2, 8.8), (5, 8.8)])
 
 #### `GetCobRecoverTime(cobCannon) -> int`
 
-返回指定玉米炮距离可发射还需要的逻辑帧数。参数应是场上的玉米炮植物对象；不是玉米炮
+返回指定玉米加农炮距离可发射还需要的逻辑帧数。参数应是场上的玉米加农炮植物对象；不是玉米加农炮
 或处于未知状态时可能抛出异常。
 
 ### 6. 僵尸列表
@@ -422,7 +422,7 @@ cob_manager.Fire([(2, 8.8), (5, 8.8)])
 | API | 说明 |
 |---|---|
 | `PixelToGrid(board, pixel)` | 将场地像素 `(x, y)` 转为零基 `(col, row)`。 |
-| `PixelToGridRaw(board, pixel)` | 不做边界检查的转换，并处理部分禅境花园背景。越界输入由调用者负责。 |
+| `PixelToGridRaw(board, pixel)` | 不做边界检查的转换，并处理部分休闲花园背景。越界输入由调用者负责。 |
 | `GridToPixel(board, grid)` | 将零基 `(col, row)` 转为格子左上角场地坐标。 |
 | `MouseDragGrid(board, grid_from, grid_to)` | 在两个零基格子之间模拟鼠标拖动。 |
 
@@ -633,11 +633,11 @@ def FindTargets() -> 'list[Lawn.Zombie]':
 
 | 文件 | 类型 | 内容 |
 |---|---|---|
-| `pe12.py` | 生成器脚本 | 泳池无尽经典十二炮；展示选卡、波次时间、炮管理、存档备份和辅助任务。 |
+| `pe12.py` | 生成器脚本 | 「泳池(无限)」经典十二炮；展示选卡、波次时间、炮管理、存档备份和辅助任务。 |
 | `me10.py` | 生成器脚本 | 月夜无尽经典十炮；展示自定义阵型、场景处理和同波连续时间操作。 |
-| `beghouled.py` | 逐帧脚本 | 宝石迷阵与旋风模式；展示场面读取、搜索有效操作和鼠标拖动。 |
-| `whackazombie.py` | 逐帧脚本 | 锤僵尸；展示每帧筛选目标和关卡专用操作。 |
-| `slotmachine.py` | 逐帧脚本＋钩子 | 自动拉老虎机，并演示修改关卡内部行为。 |
+| `beghouled.py` | 逐帧脚本 | 「僵尸迷阵」与「僵尸迷阵 旋风」；展示场面读取、搜索有效操作和鼠标拖动。 |
+| `whackazombie.py` | 逐帧脚本 | 在「打僵尸」中演示如何逐帧筛选目标并执行关卡专用操作。 |
+| `slotmachine.py` | 逐帧脚本＋钩子 | 自动通关「拉霸」，并演示修改关卡内部行为。 |
 
 使用方法和各脚本的导出对象见[示例脚本说明](../../../scripts/README.md)。
 
@@ -858,7 +858,7 @@ hook = MonoMod.RuntimeDetour.Hook(method, invoke, callback)
 - [游戏速度控制机制](../../game-mechanics/other/speed-control.md)
 - [关卡入场动画与自动跳过](../../game-mechanics/levels/level-intro.md)
 - [波次时间操作实现](../internals/wave-timing.md)
-- [僵王火球与冰球机制](../../game-mechanics/zombies/boss-balls.md)
+- [僵尸博士火球与冰球机制](../../game-mechanics/zombies/boss-balls.md)
 - [普通子弹机制](../../game-mechanics/other/projectiles.md)
 - [坐标系统与绘制](../../game-mechanics/other/rendering.md)
 - [TAS 功能](../internals/tas.md)

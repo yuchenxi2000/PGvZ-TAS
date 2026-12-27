@@ -22,9 +22,9 @@ ZOMBIE_HP_BAR_THICKNESS = 5
 SNORKEL_IN_POOL_HP_OFFSET_Y = 90
 # 潜水僵尸在水中啃食时会播放上浮动画，但碰撞箱不会跟随动画。
 SNORKEL_EATING_IN_POOL_HP_OFFSET_Y = 70
-# 海豚僵尸在水中骑行
+# 海豚僵尸骑士在水中骑行
 DOLPHIN_RIDING_HP_OFFSET_Y = 40
-# 海豚僵尸在水中行走
+# 海豚僵尸骑士在水中行走
 DOLPHIN_WALKING_IN_POOL_HP_OFFSET_Y = 60
 
 def DrawPlantHp(plant: Lawn.Plant, g: Sexy.Graphics, marginX: int, offsetY: int, color1, color2):
@@ -61,7 +61,7 @@ def DrawPlantHpAll(board: Lawn.Board, g: Sexy.Graphics):
                 if plant.mSeedType != Lawn.SeedType.Cobcannon:
                     DrawPlantHp(plant, g, 10, 60, color1, color2)
                 elif gridX == plant.mPlantCol:
-                    # 两格查询返回同一门炮，只在左格画；右格有南瓜时也使用上层血条。
+                    # 两格查询返回同一门炮，只在左格画；右格有南瓜头时也使用上层血条。
                     if board.GetTopPlantAt(gridX + 1, gridY, Lawn.TopPlant.OnlyPumpkin) is not None:
                         DrawPlantHp(plant, g, 10, 50, color3, color4)
                     else:
@@ -213,7 +213,7 @@ def DrawZombieHp(zombie: Lawn.Zombie, g: Sexy.Graphics, marginX: int, offsetY: i
     # 画飞行物
     if zombie.IsFlying() and zombie.mFlyingHealth < zombie.mFlyingMaxHealth:
         primary_length = primary_size * zombie.mFlyingHealth / zombie.mFlyingMaxHealth
-    # 铁门、梯子等护具用第二条血条。
+    # 铁网门、梯子等护具用第二条血条。
     if zombie.mHasShield and zombie.mShieldHealth < zombie.mShieldMaxHealth:
         secondary_length = secondary_size * zombie.mShieldHealth / zombie.mShieldMaxHealth
     if primary_length is None and secondary_length is None:
@@ -285,7 +285,7 @@ def DrawZombieHpAll(board: Lawn.Board, g: Sexy.Graphics):
         zombie = board.mZombies[i]
         if not zombie.mHasHead or zombie.IsDeadOrDying():
             continue
-        # 只画精英怪
+        # 只显示精英怪
         if cheat_option.selectZombieHp and zombie.mZombieType not in selectZbList:
             continue
         if zombie.mMindControlled:

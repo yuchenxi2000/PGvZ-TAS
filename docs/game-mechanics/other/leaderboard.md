@@ -60,7 +60,7 @@ _pile_task = script_manager.Register(open_zombie_pile, runmode=ScriptRunMode.GLO
 | 榜单 | 本地记录 | 更新条件 |
 | --- | --- | --- |
 | 累计击杀 | `mZombiesKilled` | 符合击杀统计条件的僵尸死亡 |
-| 砸罐子无尽 | `mVasebreakerScore` | 失败时取历史最高值和本次已通过轮数的较大值 |
-| 我是僵尸无尽 | `mIZombieScore` | 同上 |
+| 「花瓶终结者(无限)」 | `mVasebreakerScore` | 失败时取历史最高值和本次已通过轮数的较大值 |
+| 「我是僵尸-（无限）」 | `mIZombieScore` | 同上 |
 
 本地记录能随玩家档案保存。在线榜单依赖 `Microsoft.Xna.Framework.GamerServices`，其中 `LeaderboardReader.BeginRead()` 和 `LeaderboardWriter.GetLeaderboard()` 都直接抛出 `NotImplementedException`。没有已登录的平台玩家时，读写请求会提前返回。排名弹窗不会用本地存档生成替代排名。

@@ -289,7 +289,7 @@ def Coin__ScoreCoin(orig, coin: Lawn.Coin):
     orig(coin)
     board.mSunMoney = min(total, 2147483647)
 
-# 免费用卡
+# 植物免费
 # 第二个hook为了让无尽里紫卡阳光仍为0
 @LawnMod.MonoModUtils.HookTo(Lawn.Plant.GetCost)
 def Plant__GetCost(orig, plantType: Lawn.SeedType, plantImitaterType: Lawn.SeedType):
@@ -304,7 +304,7 @@ def Board__GetCurrentPlantCost(orig, board: Lawn.Board, plantType: Lawn.SeedType
     else:
         return orig(board, plantType, plantImitaterType)
 
-# 解锁被禁止卡片
+# 解锁被禁卡片
 @LawnMod.MonoModUtils.HookTo(Lawn.SeedChooserScreen.SeedNotAllowedToPick)
 def SeedChooserScreen__SeedNotAllowedToPick(orig, seedChooser: Lawn.SeedChooserScreen, seedType: Lawn.SeedType):
     if cheat_option.unlockBannedSeeds:
@@ -318,7 +318,7 @@ def Board__CanPlaceRake(orig, board: Lawn.Board):
         return True
     return orig(board)
 
-# 僵王等关卡在选卡前已布置场地，确认选卡后需要补放萝丝。
+# 部分关卡（如僵尸博士关卡）在选卡前已布置场地，确认选卡后需要补放萝丝。
 @LawnMod.MonoModUtils.HookTo(Lawn.SeedChooserScreen.CloseSeedChooser)
 def SeedChooserScreen__CloseSeedChooser(orig, seed_chooser: Lawn.SeedChooserScreen):
     orig(seed_chooser)
@@ -348,7 +348,7 @@ def Board__CanPlantAt(orig, board: Lawn.Board, gridX: int, gridY: int, seedtype:
     else:
         return orig(board, gridX, gridY, seedtype, ismove)
 
-# 路灯花变身概率锁定为100%
+# 路灯花必变身
 @LawnMod.MonoModUtils.HookTo(Lawn.Plant.PlantInitialize)
 def Plant__PlantInitialize(orig, plant: Lawn.Plant, gridX: int, gridY: int, seedType: Lawn.SeedType, imitaterType: Lawn.SeedType):
     if seedType != Lawn.SeedType.Plantern or not cheat_option.planternAlwaysTransform:
@@ -375,7 +375,7 @@ def Challenge__CanPlantAt(orig, challenge: Lawn.Challenge, gridX: int, gridY: in
 # 更好的自动收集，包括盆栽。PGvZ-TAS自带，只需引入pgvz模块。关闭只需把下面一句取消注释。
 # auto_collector.Off()
 
-# 传送带无冷却
+# 连续传送带
 @LawnMod.MonoModUtils.HookTo(Lawn.Challenge.UpdateConveyorBelt)
 def Challenge__UpdateConveyorBelt(orig, challenge: Lawn.Challenge):
     if cheat_option.conveyorNoCooling:
@@ -406,7 +406,7 @@ def Board__MouseUpWithPlant(orig, board: Lawn.Board, x: int, y: int, theClickCou
         # 冷却在 MovePlant 返回后由 Board 写入；融合分支也在这里设置冷却。
         board.mChallenge.mGloveCounter = 0
 
-# 僵尸停滞不前
+# 僵尸停滞
 @LawnMod.MonoModUtils.HookTo(Lawn.Zombie.UpdateZombieWalking)
 def Zombie__UpdateZombieWalking(orig, zombie: Lawn.Zombie):
     if not cheat_option.zombieStop:
@@ -453,7 +453,7 @@ def Zombie__UpdateZombieSquashHead(orig, zombie: Lawn.Zombie):
 
 @LawnMod.MonoModUtils.HookTo(Lawn.Zombie.TakeHelmDamage)
 def Zombie__TakeHelmDamage(orig, zombie: Lawn.Zombie, theDamage: int, theDamageFlags: int):
-    # 打地鼠、保龄球会跳过 TakeDamage。读档用零伤害恢复外观。
+    # 「打僵尸」和坚果保龄球系列会跳过 TakeDamage。读档用零伤害恢复外观。
     if theDamage > 0 and _zombie_damage_is_blocked(zombie):
         return 0
     return orig(zombie, theDamage, theDamageFlags)
@@ -523,7 +523,7 @@ def _ForceMindControl(zombie: Lawn.Zombie):
     related_zombie = zombie.mRelatedZombieID
     zombie.StartMindControlled()
     if zombie.mZombieType == Lawn.ZombieType.Bobsled:
-        # 雪橇队仍共用载具；StartMindControlled 会断开队员与队长的关联。
+        # 雪橇车僵尸小队仍共用载具，StartMindControlled 会断开队员与队长的关联。
         zombie.mRelatedZombieID = related_zombie
     zombie.mApp.AddTodParticle(zombie.mPosX + 60, zombie.mPosY + 40,
                                zombie.mRenderOrder + 1, Sexy.TodLib.ParticleEffect.MindControl)
@@ -555,7 +555,7 @@ def Zombie__ApplyMindControl(orig, zombie: Lawn.Zombie):
         _ForceMindControl(zombie)
 
 # 1. 僵尸无敌：不能被三叶草吹走
-# 2. 特性修改：螺旋桨僵尸和空中小鬼僵尸可以被三叶草吹走
+# 2. 「螺旋桨可吹走」和「空中小鬼可吹走」分别允许三叶草吹走对应的僵尸
 @LawnMod.MonoModUtils.HookTo(Lawn.Plant.BlowAwayFliers)
 def Plant__BlowAwayFliers(orig, plant: Lawn.Plant, x: int, row: int):
     if cheat_option.zombieNoDie:
@@ -598,7 +598,7 @@ def Projectile__DoImpact(orig, projectile: Lawn.Projectile, zombie: Lawn.Zombie)
         else:
             del rng_manip.forced_int_by_ceiling[20]
 
-# 植物免疫小丑爆炸
+# 植物免疫小丑僵尸的爆炸伤害
 @LawnMod.MonoModUtils.HookTo(Lawn.Board.KillAllPlantsInRadius)
 def Board__KillAllPlantsInRadius(orig, board: Lawn.Board, theX: int, theY: int, theRadius: int):
     if not cheat_option.plantNoDie:
@@ -620,7 +620,7 @@ def Plant__Squish(orig, plant: Lawn.Plant):
     else:
         orig(plant)
 
-# 莴苣伞全屏防护：原版蹦极落地和投射物命中都通过此方法找伞。
+# 开启「全屏萝卜伞」后，飞贼僵尸落地和投射物命中时都通过此方法在全场找伞。
 @LawnMod.MonoModUtils.HookTo(Lawn.Board.FindUmbrellaPlant)
 def Board__FindUmbrellaPlant(orig, board: Lawn.Board, gridX: int, gridY: int):
     plant = orig(board, gridX, gridY)
@@ -634,7 +634,7 @@ def Board__FindUmbrellaPlant(orig, board: Lawn.Board, gridX: int, gridY: int):
             return plant
     return None
 
-# 植物无法被蹦极偷走
+# 飞贼僵尸无法偷走植物
 @LawnMod.MonoModUtils.HookTo(Lawn.Zombie.BungeeStealTarget)
 def Zombie__BungeeStealTarget(orig, zombie: Lawn.Zombie):
     if cheat_option.plantNoDie:
@@ -653,7 +653,7 @@ def Challenge__GraveDangerSpawnGraveAt(orig, challenge: Lawn.Challenge, x: int, 
     else:
         orig(challenge, x, y)
 
-# 钢地刺不死
+# 地刺王不死
 @LawnMod.MonoModUtils.HookTo(Lawn.Plant.SpikeRockTakeDamage)
 def Plant__SpikeRockTakeDamage(orig, plant: Lawn.Plant):
     if cheat_option.plantNoDie:
@@ -714,7 +714,7 @@ def Plant__FindTargetZombie(orig, plant: Lawn.Plant, theRow: int, thePlantWeapon
         return None
     return orig(plant, theRow, thePlantWeapon)
 
-# 玉米炮、大嘴花、土豆雷无冷却，植物无敌时莴苣挡车后存活
+# 玉米加农炮、大嘴花、土豆雷无冷却，植物无敌时萝卜伞挡车后存活
 @LawnMod.MonoModUtils.HookTo(Lawn.Plant.Update)
 def Plant__Update(orig, plant: Lawn.Plant):
     if plant.mState == Lawn.PlantState.CobcannonArming and cheat_option.cobNoCooling:
@@ -744,7 +744,7 @@ def Zombie_UpdateNinja(orig, zombie: Lawn.Zombie):
     if zombie.mZombiePhase == Lawn.ZombiePhase.ZombieNormal and cheat_option.disableNinja:
         zombie.mZombiePhase = Lawn.ZombiePhase.NinjaShownByPlantern
 
-# 玩偶匣僵尸不爆炸
+# 小丑僵尸不爆炸
 @LawnMod.MonoModUtils.HookTo(Lawn.Zombie.UpdateZombieJackInTheBox)
 def Zombie__UpdateZombieJackInTheBox(orig, zombie: Lawn.Zombie):
     if not cheat_option.jackInTheBoxNoExplode:
@@ -800,7 +800,7 @@ def _install_invincibility_hooks():
                       if ins.OpCode == OpCodes.Ldfld and ins.Operand.Name == 'mPlantHealth')
         cursor.Goto(health, MonoMod.Cil.MoveType.After)
         cursor.EmitDelegate[int_filter_type](bite_health)
-        # 本方法唯一的成就调用对应舞王被魅惑。
+        # 本方法唯一的成就调用对应舞者僵尸被魅惑。
         skip_calls(protect_zombies, 'Lawn.Board', 'GrantAchievement')(il)
 
     def prevent_eaten_count(il):
@@ -900,7 +900,7 @@ def _install_invisible_zombie_hooks():
                 and ins.Operand.GenericArguments[0].FullName == 'Lawn.Creative.CSInvisibleZombie']
 
     def reveal_when_hidden(cursor, component_call, revealed=None):
-        # 内置隐形关走分支，创意隐形关顺序执行，汇合后才检查 UI 僵尸。
+        # 「隐形战争」走分支，创意隐形关顺序执行，汇合后才检查 UI 僵尸。
         visible_branch = component_call.Next
         if visible_branch.OpCode not in (OpCodes.Brfalse, OpCodes.Brfalse_S):
             raise ValueError('Unexpected visibility branch in Zombie.{}'.format(cursor.Method.Name))
@@ -962,7 +962,7 @@ def Board__HasRain(orig, board: Lawn.Board):
         return weather.rain
     return orig(board)
 
-# 去除右侧遮挡
+# 去除遮挡草丛
 @LawnMod.MonoModUtils.HookTo(Lawn.Board.DrawCoverLayer)
 def Board__DrawCoverLayer(orig, board: Lawn.Board, graphics: Sexy.Graphics, theRow: int):
     if not cheat_option.noCover:
@@ -978,7 +978,7 @@ def NewGridItemZenTool(plant: Lawn.Plant):
     gridItem.mPosY = plant.mY + 40
     return gridItem
 
-# 全屏留声机、花肥、杀虫剂
+# 全屏花园工具包括留声机、肥料和杀虫剂
 @LawnMod.MonoModUtils.HookTo(Lawn.ZenGarden.MouseDownWithFeedingTool)
 def ZenGarden__MouseDownWithFeedingTool(orig, zenGarden: Lawn.ZenGarden, x: int, y: int, theCursorType: Lawn.CursorType, isTouch: bool):
     if cheat_option.diamondZenTools and theCursorType in (Lawn.CursorType.Fertilizer, Lawn.CursorType.BugSpray, Lawn.CursorType.Phonograph):
@@ -1027,18 +1027,18 @@ def Board__DrawFog(orig, board: Lawn.Board, graphics: Sexy.Graphics):
     if not cheat_option.noFog:
         orig(board, graphics)
 
-# 罐子透视
+# 花瓶透视
 @LawnMod.MonoModUtils.HookTo(Lawn.GridItem.UpdateScaryPot)
 def GridItem__UpdateScaryPot(orig, griditem: Lawn.GridItem):
     orig(griditem)
     if cheat_option.transScaryPot:
         griditem.mTransparentCounter = 50
 
-# 砸罐子无间隔
+# 砸花瓶无间隔
 # 挂载较大的鼠标调用者，避免 ScaryPotterMalletPot 被运行时内联后钩子失效。
-# 直接开罐可以使 ChallengeState 保持 Normal，因此下一次 MouseHitTest
-# 仍能命中罐子，也不会留下无人回收的锤子动画。
-# 修复普通关卡无法砸开罐子的问题
+# 直接砸开花瓶可以使 ChallengeState 保持 Normal，因此下一次 MouseHitTest
+# 仍能命中花瓶，也不会留下无人回收的锤子动画。
+# 修复普通关卡无法砸开花瓶的问题
 @LawnMod.MonoModUtils.HookTo(Lawn.Challenge.MouseDown)
 def Challenge__MouseDown(orig, challenge: Lawn.Challenge, x: int, y: int, theClickCount: int, theHitResult: Lawn.HitResult):
     if (
@@ -1057,7 +1057,7 @@ def Challenge__MouseDown(orig, challenge: Lawn.Challenge, x: int, y: int, theCli
     if handled or challenge.mApp.IsScaryPotterLevel():
         return handled
 
-    # 普通关卡的 MouseHitTest 不返回罐子；保留原生命中对象和小游戏操作的优先级。
+    # 普通关卡的 MouseHitTest 不返回花瓶，保留原生命中对象和小游戏操作的优先级。
     board = challenge.mBoard
     if (
         challenge.mApp.mGameScene != Lawn.GameScenes.Playing
@@ -1074,19 +1074,19 @@ def Challenge__MouseDown(orig, challenge: Lawn.Challenge, x: int, y: int, theCli
     pot = board.GetScaryPotAt(board.PixelToGridX(px, py), board.PixelToGridY(px, py))
     if pot is None:
         return handled
-    # 其他小游戏也使用 Challenge 的状态和动画字段，普通关卡直接开罐。
+    # 其他小游戏也使用 Challenge 的状态和动画字段，普通关卡直接砸开花瓶。
     challenge.ScaryPotterOpenPot(pot)
     return True
 
 
-# 原生开罐会调用此判定并生成关卡奖励，普通关卡不应按剩余罐子数量判胜。
+# 原生逻辑在砸开花瓶时会调用此判定并生成关卡奖励，普通关卡不应按剩余花瓶数量判胜。
 @LawnMod.MonoModUtils.HookTo(Lawn.Challenge.ScaryPotterIsCompleted)
 def Challenge__ScaryPotterIsCompleted(orig, challenge: Lawn.Challenge):
     if not challenge.mApp.IsScaryPotterLevel():
         return False
     return orig(challenge)
 
-# 三线射手不浪费子弹
+# 三线边路加强，避免三线射手浪费子弹
 
 # 设置子弹偏移量，否则两个叠一起看不清
 def ThreePeaterAddProjectile(plant: Lawn.Plant, theRow: int, offset: int):
@@ -1136,9 +1136,9 @@ def Plant__LaunchThreepeater(orig, plant: Lawn.Plant):
     else:
         orig(plant)
 
-# 1. 三线射手加强：如果上下行不能出僵尸，子弹设置到本行
-# 2. 玉米锁黄油
-# 3. 机枪射手8颗豌豆
+# 1. 开启「三线边路加强」后，三线射手会把原本射向场外的子弹改射到本行
+# 2. 开启「黄油投手」后，玉米投手只投黄油
+# 3. 开启「机枪八颗豆」后，机枪射手每次发射 8 颗豌豆
 @LawnMod.MonoModUtils.HookTo(Lawn.Plant.UpdateShooting)
 def Plant__UpdateShooting(orig, plant: Lawn.Plant):
     if plant.mSeedType == Lawn.SeedType.Threepeater and cheat_option.featureThreePeater:

@@ -21,7 +21,7 @@ def InitNaturalZombieWaves(board: Lawn.Board, zb_list: 'list[Lawn.ZombieType]') 
         return Sexy.RandomNumbers.NextNumber.Overloads[System.Int32](ceiling)  # type: ignore
 
     def next_float(ceiling):
-        # 生存模式的路障/报纸二选一使用 Single 重载，不占用种类抽取队列。
+        # 生存模式用 Single 重载在路障僵尸和读报僵尸之间二选一，不占用种类抽取队列。
         if ceiling == 5.0:
             return 0.0 if Lawn.ZombieType.Newspaper in zb_list else 1.0
         return Sexy.RandomNumbers.NextNumber.Overloads[System.Single](ceiling)  # type: ignore

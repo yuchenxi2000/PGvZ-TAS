@@ -163,7 +163,7 @@ def _draw_ice(g, rect):
     ice, cap = images.IMAGE_ICE, images.IMAGE_ICE_CAP
     x = rect.mX + (rect.mWidth - 58) // 2
     y = rect.mY + (rect.mHeight - 34) // 2
-    # Board.DrawIce 从前缘右侧 8 像素拼接冰面。图标按约一半缩放。
+    # Board.DrawIce 从前缘右侧 8 像素拼接冰道。图标按约一半缩放。
     g.DrawImage(ice, Sexy.TRect(x + 4, y, 54, 34),
                 Sexy.TRect(ice.mWidth - 108, 0, 108, ice.mHeight))
     g.DrawImage(cap, x, y, cap.mWidth // 2, 34)

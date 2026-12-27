@@ -1,7 +1,7 @@
 """
 月夜无尽经典十炮自动脚本
 如果没有摆阵型，本脚本会自动摆阵型，然后跳到4002flags
-进屋顶无尽关卡，该脚本会自动设置场景为月夜，摆阵型，然后开始自动打无尽
+进入「屋顶(无限)」后，该脚本会自动设置场景为月夜，摆阵型，然后开始自动打无尽
 如果你想从头开始手动布阵，请使用修改器的“进入月夜无尽”功能，摆完阵型再使用该脚本
 """
 import sys
@@ -62,7 +62,7 @@ def SetME10():
     # 直接下一关
     board.FadeOutLevel()
 
-# 处理偷家气球
+# 处理接近房屋的气球僵尸
 def BlowBalloonZombieBehind():
     while True:
         hasBalloon = False
@@ -116,14 +116,14 @@ def RunME10():
     # 备份存档
     SurvivalBackupGame()
 
-    # 自动吹气球
+    # 自动吹走气球僵尸
     script_manager.RunInThread(BlowBalloonZombieBehind)
     
     # 发炮类
     cob_manager = CobManager()
 
     for wave in range(1, 21):
-        # 关底冰消空降
+        # 关底用寒冰菇消空降
         if wave == 20:
             yield from Prejudge(-100, wave)
             Card(Lawn.SeedType.Flowerpot, 1, 8)
@@ -137,7 +137,7 @@ def RunME10():
         # 每波预判炸
         cob_manager.Fire((2, 9), (4, 9))
 
-        # 旗帜波加樱桃消延迟
+        # 旗帜波用樱桃炸弹消除延迟
         if wave in (10, ):
             yield from Until(699 - 100)
             if board.mZombieCountDown > 200 and board.mCurrentWave == wave:
@@ -175,7 +175,7 @@ def ScriptME10():
         # 如果场上没有植物，先设置阵型，然后直接跳下一关
         yield from SetME10()
     else:
-        # 运行十二炮脚本
+        # 运行月夜无尽经典十炮脚本
         yield from RunME10()
 
 script_me10 = script_manager.Register(ScriptME10, gamemode=Lawn.GameMode.SurvivalEndlessStage5)

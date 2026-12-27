@@ -74,13 +74,13 @@ class LineUpGrid:
                 self.under = 1 if underPlant.mSeedType == Lawn.SeedType.Lilypad else 2
         # 植物本体
         plant = board.GetTopPlantAt(col, row, Lawn.TopPlant.OnlyNormalPosition)
-        if plant is not None and plant.mPlantCol == col:  # 行数判断是为了防止玉米炮前一格被认为有植物
+        if plant is not None and plant.mPlantCol == col:  # 按列判断，避免在右格重复记录玉米加农炮
             self.plantImitater = plant.mImitaterType == Lawn.SeedType.Imitater
             self.plantType = int(plant.mSeedType)
             self.plantSleeping = plant.mIsAsleep
         else:
             self.plantType = -1
-        # 南瓜
+        # 南瓜头
         pumpkin = board.GetTopPlantAt(col, row, Lawn.TopPlant.OnlyPumpkin)
         self.hasPumpkin = pumpkin is not None
         if self.hasPumpkin:
@@ -111,7 +111,7 @@ class LineUpGrid:
             plant.SetSleeping(self.plantSleeping)
             if plant.mSeedType in (Lawn.SeedType.Sunshroom, Lawn.SeedType.Potatomine):
                 plant.mStateCountdown = 0
-        # 南瓜
+        # 南瓜头
         if self.hasPumpkin:
             board.AddPlant(col, row, Lawn.SeedType.Pumpkinshell, Lawn.SeedType.Imitater if self.pumpkinImitater else SeedTypeNone)
         # 咖啡豆

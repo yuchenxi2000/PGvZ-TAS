@@ -592,9 +592,7 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
         self.summary = self.tr('合计 ', 'Combined ') + ('{:.7g}×'.format(combined) if combined else '—')
 
     def _spawn(self):
-        short = {'JackInTheBox': 'Jack-in-Box', 'RedeyeGargantuar': 'Redeye Garg',
-                 'RedeyeRobotTitan': 'Redeye Bot', 'FootballPremium': 'Black Rugby'}
-        entries = [('+' + k, zh, short.get(k, en)) for k, zh, en in self.data['zombies']]
+        entries = [('+' + k, zh, en) for k, zh, en in self.data['zombies']]
         entries.extend([('natural', '自然出怪', 'Natural', 'primary'), ('forced', '强制出怪', 'Forced', 'primary'),
                         ('waves', '查看出怪列表', 'Wave List', 'primary')])
         for row in range(7):

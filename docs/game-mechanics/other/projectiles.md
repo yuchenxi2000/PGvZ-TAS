@@ -1,6 +1,6 @@
 # 普通子弹机制
 
-本文依据 PGvZ 1.4.3 的反编译源码，记录普通子弹（`Projectile`）的存储、创建、运动、碰撞、绘制和回收机制。这里的 `ProjectileType.Fireball` 是火炬树桩转化出的火豌豆，不是[僵王火球](../zombies/boss-balls.md)。
+本文依据 PGvZ 1.4.3 的反编译源码，记录普通子弹（`Projectile`）的存储、创建、运动、碰撞、绘制和回收机制。这里的 `ProjectileType.Fireball` 是火炬树桩转化出的火豌豆，不是[僵尸博士火球](../zombies/boss-balls.md)。
 
 ## 存储与生命周期
 

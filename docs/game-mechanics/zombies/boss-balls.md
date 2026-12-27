@@ -1,10 +1,10 @@
-# 僵王火球与冰球机制
+# 僵尸博士火球与冰球机制
 
-本文依据 PGvZ 1.4.3 的反编译源码整理僵王博士（Zomboss）火球和冰球的存储、更新、绘制与销毁机制。
+本文依据 PGvZ 1.4.3 的反编译源码整理僵尸博士（Dr. Zomboss）火球和冰球的存储、更新、绘制与销毁机制。
 
 ## 存储位置
 
-火球和冰球不是 `Projectile`，也不会进入 `Board.mProjectiles`。它们是由僵王对象持有的特殊 `Reanimation`，状态保存在 `Zombie` 的三个字段中：
+火球和冰球不是 `Projectile`，也不会进入 `Board.mProjectiles`。它们是由僵尸博士对象持有的特殊 `Reanimation`，状态保存在 `Zombie` 的三个字段中：
 
 - `mBossFireBallReanimID`：火球或冰球的 `Reanimation` 引用；
 - `mFireballRow`：球所在行；
@@ -24,19 +24,19 @@ Attachment reanimation 不会被全局 `EffectSystem.Update` 更新，也不会�
 - 飞出场地左边界后销毁；
 - 运动期间随机生成 `FireballTrail` 或 `IceballTrail` 粒子。
 
-`Board.AddBossRenderItem` 把真僵王持有的 reanimation 作为 `BossPart.Fireball` 加入渲染列表，最后由 `Zombie.DrawBossFireBall` 分别绘制普通、叠加和顶层渲染组。仅向 effect system 添加同类 reanimation 不能完整复现原生行为：attachment 不会自行更新或绘制，必须额外驱动更新和绘制。
+`Board.AddBossRenderItem` 把场上的僵尸博士持有的 reanimation 作为 `BossPart.Fireball` 加入渲染列表，最后由 `Zombie.DrawBossFireBall` 分别绘制普通、叠加和顶层渲染组。仅向 effect system 添加同类 reanimation 不能完整复现原生行为：attachment 不会自行更新或绘制，必须额外驱动更新和绘制。
 
 ## 原生销毁交互
 
-- `BossDestroyFireball` 只销毁火球，并生成一圈辣椒火焰动画；全屏冰冻效果会调用它。
+- `BossDestroyFireball` 只销毁火球，并生成一圈火爆辣椒的火焰动画；全屏冰冻效果会调用它。
 - `BossDestroyIceballInRow` 只在传入行与 `mFireballRow` 一致时销毁冰球；火爆辣椒的行攻击会调用它。
 - 火红莲的技能范围命中球时会同时尝试两种销毁方法。
-- 僵王死亡时会清理其持有的球。
+- 僵尸博士死亡时会清理其持有的球。
 
 ## 未实现的离场载体方案
 
 当前修改器没有提供独立放置。`UpdateBossFireball`、`BossDestroyFireball` 和
-`BossDestroyIceballInRow` 不要求载体的类型为僵王或位于 `Board.mZombies`，可据此考虑以下方案。
+`BossDestroyIceballInRow` 不要求载体的类型为僵尸博士或位于 `Board.mZombies`，可据此考虑以下方案。
 
 1. 每颗球从 `Zombie.GetNewZombie()` 对象池取得一个独立载体，只设置当前 `mApp`、`mBoard` 和三个球字段；
 2. 不调用 `ZombieInitialize`，也不把载体加入 `Board.mZombies`；

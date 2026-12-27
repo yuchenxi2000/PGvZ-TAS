@@ -65,7 +65,7 @@ if (mApp.mBoard.mZombies.Count == 0 && !mBoard.HasLevelAwardDropped())
 
 ### 普通僵尸越过左边界
 
-`Zombie.CheckForBoardEdge()` 仅对僵王或 `mZombieHeight == ZombieHeight.Zombiquarium`
+`Zombie.CheckForBoardEdge()` 仅对僵尸博士或 `mZombieHeight == ZombieHeight.Zombiquarium`
 直接返回，没有按水族馆游戏模式整体跳过。其他僵尸达到其种类对应的左边界，且仍有头
 或满足无头存活条件时，在非我是僵尸模式下调用 `mBoard.ZombiesWon(this)`。
 这条路径不要求场上僵尸耗尽，也不要求生命值降到饥饿阈值。
@@ -90,7 +90,7 @@ if (mApp.mBoard.mZombies.Count == 0 && !mBoard.HasLevelAwardDropped())
 1. 水族馆背景的地形初始化仍将第 3、4 行（内部索引 2、3）设为泳池格。
 2. `Zombie.UpdatePlaying()` 依次执行 `UpdateActions()`、`UpdateZombiePosition()`、
    `CheckIfPreyCaught()`、`CheckForPool()`、`CheckForHighGround()` 和 `CheckForBoardEdge()`。
-3. `CheckForPool()` 没有排除水族馆状态。普通、路障、铁桶等能入泳池的种类，在泳池格
+3. `CheckForPool()` 没有排除水族馆状态。普通僵尸、路障僵尸、铁桶僵尸等能入泳池的种类，在泳池格
    满足位置条件且 `!mInPool` 时，会改成 `mZombieHeight = InToPool`；随后可变为
    `ZombieNormal`。原生潜水僵尸因类型被该方法直接排除，不走这条覆盖路径。
 4. 高度状态一旦被覆盖，左边界检查就不再以水族馆状态豁免它。全屏放置包含左侧格子，

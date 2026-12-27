@@ -19,28 +19,28 @@
 | ---: | --- | --- | --- |
 | 0 | Home Lawn Security | 冒险模式第 50 关结算时，`mFinishedAdventure < 1`。 | `Board.CheckForPostGameAchievements` |
 | 1 | Master of Mosticulture | 商店购买后，编号 0～53（豌豆射手至模仿者）全部通过 `HasSeedType`，且 `mShownAchievements[1]` 为假。 | `StoreScreen.PurchasePendingItem` |
-| 2 | Better Off Dead | 我是僵尸无尽连过至少 10 轮（`mSurvivalStage >= 9`）。 | `Board.FadeOutLevel` |
-| 3 | China Shop | 砸罐子无尽连过至少 15 轮（`mSurvivalStage >= 14`）。 | `Board.FadeOutLevel` |
+| 2 | Better Off Dead | 在「我是僵尸-（无限）」中连过至少 10 轮（`mSurvivalStage >= 9`）。 | `Board.FadeOutLevel` |
+| 3 | China Shop | 在「花瓶终结者(无限)」中连过至少 15 轮（`mSurvivalStage >= 14`）。 | `Board.FadeOutLevel` |
 | 4 | Beyond the Grave | 更新通关档案时，小游戏页奖杯数恰好为 20。 | `LawnApp.UpdatePlayerProfileForFinishingLevel` |
-| 5 | Crash of the Titan | 普通巨人死亡，`giveAchievements` 为真且棋盘存在。红眼和机械巨人不计。 | `Zombie.DieNoLoot` |
+| 5 | Crash of the Titan | 巨人僵尸死亡，`giveAchievements` 为真且棋盘存在。红眼巨人僵尸和机械巨人僵尸不计。 | `Zombie.DieNoLoot` |
 | 6 | Soil Your Plants | 种下普通豌豆射手后，静态计数 `mPeashootersPlanted >= 10`。试玩模式另走解锁提示。 | `Board.AddPlant` |
-| 7 | Explodonator | 一颗樱桃炸弹让至少 10 只僵尸新进入死亡或濒死状态。排除「小僵尸大麻烦」、冒险第 25 关和快速游戏第 25 关。 | `Plant.DoSpecial` |
-| 8 | Close Shave | 结算时没有剩余可用小车。普通屋顶还要求买过屋顶清洁车，另排除两种宝石迷阵。 | `Board.FadeOutLevel`、`AwardCloseShave` |
+| 7 | Explodonator | 一颗樱桃炸弹让至少 10 只僵尸新进入死亡或濒死状态。排除「小小大僵尸」、冒险第 25 关和快速游戏第 25 关。 | `Plant.DoSpecial` |
+| 8 | Close Shave | 结算时没有剩余可用割草机。普通屋顶还要求买过屋顶清洁车，另排除「僵尸迷阵」和「僵尸迷阵 旋风」。 | `Board.FadeOutLevel`、`AwardCloseShave` |
 | 9 | Shopaholic | 商店购买后累计消费 `mMoneySpent >= 2500`，按界面金额为 25,000。 | `StoreScreen.PurchasePendingItem` |
-| 10 | Nom Nom Nom | 结算时只种过向日葵、坚果墙、大嘴花中的植物，不要求三种都种。 | `Board.FadeOutLevel` |
+| 10 | Nom Nom Nom | 结算时只种过向日葵、坚果、大嘴花中的植物，不要求三种都种。 | `Board.FadeOutLevel` |
 | 11 | No Fungus Among Us | 夜间场景结算时未种过 `IsFungus` 认定的蘑菇，浓雾也算夜间。 | `Board.FadeOutLevel` |
-| 12 | Dont Pea in the Pool | 泳池、浓雾或大泳池结算时，未种过豌豆射手、雪花豌豆、双发、三线、裂荚、机枪射手。 | `Board.FadeOutLevel` |
-| 13 | Grounded | 屋顶场景结算时未种过卷心菜投手、玉米投手、西瓜投手或冰瓜。 | `Board.FadeOutLevel` |
+| 12 | Dont Pea in the Pool | 泳池、浓雾或大泳池结算时，未种过豌豆射手、寒冰射手、双发射手、三线射手、裂荚射手、机枪射手。 | `Board.FadeOutLevel` |
+| 13 | Grounded | 屋顶场景结算时未种过卷心菜投手、玉米投手、西瓜投手或冰西瓜。 | `Board.FadeOutLevel` |
 | 14 | Good Morning | 仅限白天草地（`Num1Day`），结算时只种过 `IsFungus` 认定的蘑菇和咖啡豆。 | `Board.FadeOutLevel` |
-| 15 | Popcorn Party | 同一棋盘上，玉米加农炮落地前后的存活巨人数差值累计至少 2。普通和红眼巨人均计，可分多炮。 | `Projectile.UpdateLobMotion` |
-| 16 | Roll Some Heads | 保龄球中同一颗普通坚果累计撞击至少 5 次。首次冒险前 10 关不计，不要求击杀。 | `Plant.UpdateBowling` |
-| 17 | Disco is Undead | 舞王僵尸开始啃咬未被禁用的魅惑菇，此时尚未检查魅惑是否成功。 | `Zombie.EatPlant` |
+| 15 | Popcorn Party | 同一棋盘上，按玉米加农炮炮弹落地前后的存活数量差计算，累计消灭至少 2 只巨人僵尸或红眼巨人僵尸，可分多炮。 | `Projectile.UpdateLobMotion` |
+| 16 | Roll Some Heads | 坚果保龄球系列中同一颗普通坚果累计撞击至少 5 次。首次冒险前 10 关不计，不要求击杀。 | `Plant.UpdateBowling` |
+| 17 | Disco is Undead | 舞者僵尸开始啃咬未被禁用的魅惑菇，此时尚未检查魅惑是否成功。 | `Zombie.EatPlant` |
 
 ### 判定细节
 
-- **结算范围**。第 8、10～14 项共用 `FadeOutLevel` 的分支，排除砸罐子、我是僵尸、快速游戏、传送带和锤僵尸关卡。判定发生在换轮处理之前，生存模式中途也能触发。
+- **结算范围**。第 8、10～14 项共用 `FadeOutLevel` 的分支，排除花瓶终结者、我是僵尸、快速游戏、传送带和「打僵尸」关卡。判定发生在换轮处理之前，生存模式中途也能触发。
 - **种植记录**。第 6、10～14 项由 `Board.AddPlant` 按种下时的类型统计，模仿者按目标类型算。铲掉植物不会撤销记录。第 6 项的计数为静态字段，随棋盘存读档，`InitLevel` 没有将其清零，不能理解为一局内同时存在 10 株。
-- **蘑菇范围**。`Board.IsFungus` 只认小喷菇、阳光菇、大喷菇、魅惑菇、胆小菇、寒冰菇、毁灭菇、磁力菇、海蘑菇和忧郁蘑菇。火蘑菇不在其中。
+- **蘑菇范围**。`Board.IsFungus` 只认小喷菇、阳光菇、大喷菇、魅惑菇、胆小菇、寒冰菇、毁灭菇、磁力菇、海蘑菇和忧郁菇。火蘑菇不在其中。
 - **商店提示**。第 1 项即使发奖失败也会设置 `mShownAchievements[1] = true` 并触发戴夫对白。这个标记只说明提示已经处理。
 
 ## 发奖流程

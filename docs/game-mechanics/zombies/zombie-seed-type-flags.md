@@ -120,7 +120,7 @@ SeedPacket.MouseDown / Coin.MouseDown
 |---|---|
 | `Board.MouseUpWithPlant` | 非我是僵尸关卡中也会把僵尸卡转交给 `IZombieMouseDownWithZombie` |
 | `Board.CanPlantAt` | `Challenge.CanPlantAt` 返回后，僵尸卡直接返回结果，不进入植物占格判断 |
-| `Challenge.CanPlantAt` | 我是僵尸关卡中识别任意 flag 卡；蹦极僵尸按转换后的 `ZombieType` 使用特殊区域规则 |
+| `Challenge.CanPlantAt` | 我是僵尸关卡中识别任意 flag 卡；飞贼僵尸按转换后的 `ZombieType` 使用特殊区域规则 |
 | `Challenge.IZombieMouseDownWithZombie` | 放置转换后的僵尸；魅惑 flag 会调用 `StartMindControlled` |
 | `CursorPreview.Draw` | 使用僵尸站位预览，并按魅惑方向和颜色绘制 |
 | `CursorObject.Draw`、`Plant.DrawSeedType` | 绘制僵尸缩略图；魅惑卡增加染色和加法混合 |
@@ -157,7 +157,7 @@ SeedPacket.MouseDown / Coin.MouseDown
 | `placer.SetSeedPacket` | 支持，但受费用限制 | `SeedPacket.SetPacketType` 后由原生鼠标/光标链路放置 |
 | `pgvz.card.RawCard` / `Card` | 支持，但受费用限制 | `CanPlantAt`、`SeedPacket.MouseDown`、`Board.MouseUpWithPlant` 均进入原生僵尸分支 |
 | `placer.AddCoinOnBoard` + `UsableSeedPacket` | 支持，不读取费用 | 拾取后写入 `CursorObject.mType`，放置后会正确销毁卡片掉落物 |
-| `placer.AddScaryPotOnBoard` + `ScaryPotType.Seed` | 支持，不读取费用 | 开罐后生成 `UsableSeedPacket`，再进入相同链路 |
+| `placer.AddScaryPotOnBoard` + `ScaryPotType.Seed` | 支持，不读取费用 | 砸开花瓶后生成 `UsableSeedPacket`，再进入相同链路 |
 | `Board.CanPlantAt` / `Challenge.CanPlantAt` 两个随意种植 hook | 能识别 flag | 关闭选项时原方法支持；开启时直接返回 `Ok`，只会绕过原生区域限制 |
 | `Plant.GetCost` / `Board.GetCurrentPlantCost` 两个免费种植 hook | 可规避缺失费用项 | 开启免费种植时直接返回 0，不进入原生不完整的僵尸费用表 |
 
@@ -179,9 +179,9 @@ SeedPacket.MouseDown / Coin.MouseDown
 ### 4.3 GUI 当前不能表达组合值
 
 `gui/js/data.js` 的 `seedTypes` 只列普通植物和旧式 15 张我是僵尸卡，没有
-“flag + `ZombieType`”组合项。游戏内第 3 页和网页共用此列表。场地放置、改卡槽、罐子和掉落物操作均按枚举名解析为
+“flag + `ZombieType`”组合项。游戏内第 3 页和网页共用此列表。场地放置、改卡槽、花瓶和掉落物操作均按枚举名解析为
 `Lawn.SeedType.<枚举成员>`，因此仅增加两个 flag 枚举名也只能表示普通僵尸（低位为 0），
-不能表示旗帜、读报等组合类型。
+不能表示旗子僵尸、读报僵尸等组合类型。
 
 若以后加入 GUI 支持，数据模型应独立保存 `ZombieType` 和“普通/魅惑”卡片模式，再在
 Python 端构造组合枚举；不要把所有组合硬编码成不存在的 `SeedType` 成员名。
@@ -203,13 +203,13 @@ Zamboni, Pogo, Dancer, Gargantuar, Imp
 `Board.GetCurrentPlantCost`，`SeedPacket.CanPickUp` 和 `MouseDown` 也会再次取费用。因此给
 卡槽设置一张不在上述列表内的僵尸卡后，可能立刻在绘制阶段报错。
 
-PGvZ 1.4.3 的实测使用了旗帜僵尸卡（JSON 编号 `20001`）和魅惑旗帜僵尸卡（JSON 编号
+PGvZ 1.4.3 的实测使用了旗子僵尸卡（JSON 编号 `20001`）和魅惑旗子僵尸卡（JSON 编号
 `30001`）。转换器分别将其解码为运行时值 `0x20000001`、`0x40000001`。用这两个运行时值查询
 `Board.GetCurrentPlantCost` 均抛出数组越界异常，因为 `Plant.GetPlantDefinition` 把它们用作植物定义数组的下标。
 
 `CoinType.UsableSeedPacket` 不走这套费用查询：掉落物绘制时关闭费用显示，拾取后光标类型是
 `PlantFromUsableCoin`，`IZombieMouseDownWithZombie` 也只对 `PlantFromBank` 扣费。因此可用
-卡片掉落物及由罐子开出的可用卡片不受这项费用表缺失影响。
+卡片掉落物及从花瓶中掉落的可用卡片不受这项费用表缺失影响。
 
 有两个原生/修改器条件可以避开该默认分支：
 
@@ -221,9 +221,9 @@ PGvZ 1.4.3 的实测使用了旗帜僵尸卡（JSON 编号 `20001`）和魅惑�
 ## 6. 特殊僵尸仍需实机验证
 
 `Challenge.IZombiePlaceZombie` 对所有类型统一调用 `Board.AddZombieInRow`，只对
-`ZombieType.Bungee` 单独设置目标列和坐标。相比 `placer._ZombieOnBoard`，它没有为雪橇车
-小队的跟随成员同步新的横坐标；魅惑 flag 也只对返回的主僵尸调用一次
-`StartMindControlled`。僵王、雪橇小队、伴舞、内部缓存类型等依赖额外关系或关卡状态的
+`ZombieType.Bungee` 单独设置目标列和坐标。相比 `placer._ZombieOnBoard`，它没有为雪橇车僵尸小队的
+跟随成员同步新的横坐标；魅惑 flag 也只对返回的主僵尸调用一次
+`StartMindControlled`。僵尸博士、雪橇车僵尸小队、伴舞僵尸、内部缓存类型等依赖额外关系或关卡状态的
 类型，不能仅凭“成功创建对象”认定行为完整。
 
 建议至少按以下维度验证：
@@ -231,7 +231,7 @@ PGvZ 1.4.3 的实测使用了旗帜僵尸卡（JSON 编号 `20001`）和魅惑�
 1. 普通和魅惑各一张；
 2. 普通关卡、我是僵尸关卡和创意关卡各一次；
 3. 卡槽与可用卡片掉落物两条入口；
-4. 支持费用表的普通僵尸、蹦极僵尸，以及不支持费用表的旗帜/雪橇/新僵尸各一类；
+4. 支持费用表的普通僵尸、飞贼僵尸，以及不支持费用表的旗子僵尸、雪橇车僵尸小队和一种新僵尸；
 5. 放置预览、阳光扣除、冷却、存档重进、铲除/死亡和关卡结束。
 
 ## 7. 反编译源码导航

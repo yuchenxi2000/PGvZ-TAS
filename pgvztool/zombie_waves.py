@@ -12,7 +12,7 @@ def _uses_wave_list(app, board):
     if (board is None or app.mGameScene not in (Lawn.GameScenes.LevelIntro, Lawn.GameScenes.Playing)
             or board.mLevelComplete or not 0 < board.mNumWaves <= board.mZombiesInWave.GetLength(0)):
         return False
-    # Challenge.UpdateZombieSpawning 在锤僵尸关会直接推进游戏，不能用它做查询。
+    # Challenge.UpdateZombieSpawning 在「打僵尸」中会直接推进游戏，不能用它做查询。
     mode = Lawn.GameMode
     return not (
         app.mGameMode in (mode.Intro, mode.Upsell, mode.ChallengeIce, mode.ChallengeZenGarden,

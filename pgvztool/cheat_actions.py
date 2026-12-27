@@ -215,7 +215,7 @@ class CheatActions:
         lawnapp = GetLawnApp()
         player = lawnapp.mPlayerInfo
         # 检查是否所有花园已购买
-        # 18: 蘑菇园; 25: 水族馆; 37: 夜晚绿房
+        # 18: 蘑菇园; 25: 水族馆; 37: 夜间温室
         if player.mPurchases[18] == 0 or player.mPurchases[25] == 0 or player.mPurchases[37] == 0:
             self.ShowErrorInGame('错误！', '要放下全部类型盆栽，必须购买所有花园，请去商店里购买后再试！')
             return
@@ -232,7 +232,7 @@ class CheatActions:
             seedTypeList.append(seedType)
         facingList = (Lawn.PottedPlant.FacingDirection.Right, Lawn.PottedPlant.FacingDirection.Left)
         gardenNextGrid = [0, 0, 0, 0, 0, 0, 0]
-        # 先把水生植物、蘑菇类摆到对应花园，蘑菇类没位置优先摆到夜晚绿房
+        # 先把水生植物、蘑菇类摆到对应花园，蘑菇类没位置优先摆到夜间温室
         garden = Lawn.GardenType.Aquarium
         for seedType in seedTypeList:
             if Lawn.Plant.IsAquatic(seedType):
@@ -330,21 +330,21 @@ class CheatActions:
                 continue
             level = Lawn.GameMode(gamemode)
             self._GetTrophy(lawnapp, playerinfo, level, gamemode - 1)
-        # 为了在图鉴里显示红眼巨人
+        # 让图鉴显示红眼巨人僵尸
         if playerinfo.mChallengeRecords[12] < 10:
             playerinfo.mChallengeRecords[12] = 10
         store_purchases = [
-            (Lawn.StoreItem.STORE_ITEM_PLANT_GATLINGPEA, 1),         # 紫卡：机枪豌豆
-            (Lawn.StoreItem.STORE_ITEM_PLANT_TWINSUNFLOWER, 1),      # 紫卡：双子向日葵
+            (Lawn.StoreItem.STORE_ITEM_PLANT_GATLINGPEA, 1),         # 紫卡：机枪射手
+            (Lawn.StoreItem.STORE_ITEM_PLANT_TWINSUNFLOWER, 1),      # 紫卡：双胞向日葵
             (Lawn.StoreItem.STORE_ITEM_PLANT_GLOOMSHROOM, 1),        # 紫卡：忧郁菇
-            (Lawn.StoreItem.STORE_ITEM_PLANT_CATTAIL, 1),            # 紫卡：猫尾草
-            (Lawn.StoreItem.STORE_ITEM_PLANT_WINTERMELON, 1),        # 紫卡：冰瓜
+            (Lawn.StoreItem.STORE_ITEM_PLANT_CATTAIL, 1),            # 紫卡：香蒲
+            (Lawn.StoreItem.STORE_ITEM_PLANT_WINTERMELON, 1),        # 紫卡：冰西瓜
             (Lawn.StoreItem.STORE_ITEM_PLANT_GOLD_MAGNET, 1),        # 紫卡：吸金磁
             (Lawn.StoreItem.STORE_ITEM_PLANT_SPIKEROCK, 1),          # 紫卡：地刺王
             (Lawn.StoreItem.STORE_ITEM_PLANT_COBCANNON, 1),          # 紫卡：玉米加农炮
             (Lawn.StoreItem.STORE_ITEM_PLANT_IMITATER, 1),           # 模仿者
-            (Lawn.StoreItem.STORE_ITEM_GOLD_WATERINGCAN, 2),         # 花园用具：钻石水壶，购买状态需要填2
-            (Lawn.StoreItem.STORE_ITEM_FERTILIZER, 1100),            # 花园用具：花肥
+            (Lawn.StoreItem.STORE_ITEM_GOLD_WATERINGCAN, 2),         # 花园用具：钻石洒水壶，购买状态需要填2
+            (Lawn.StoreItem.STORE_ITEM_FERTILIZER, 1100),            # 花园用具：肥料
             (Lawn.StoreItem.STORE_ITEM_BUG_SPRAY, 1100),             # 花园用具：杀虫剂
             (Lawn.StoreItem.STORE_ITEM_PHONOGRAPH, 1),               # 花园用具：留声机
             (Lawn.StoreItem.STORE_ITEM_GARDENING_GLOVE, 1),          # 花园用具：园艺手套
@@ -362,13 +362,13 @@ class CheatActions:
             (Lawn.StoreItem.STORE_ITEM_FIRSTAID, 1),                 # 坚果急救术
             (Lawn.StoreItem.STORE_ITEM_GARLICFIRSTAID, 1),           # 大蒜急救术
             (Lawn.StoreItem.STORE_ITEM_PLANT_SUPER_CHOMPER, 1),      # 超级大嘴花
-            (Lawn.StoreItem.STORE_ITEM_PLANT_PICKLED_PEPPER, 1),     # 泡椒
+            (Lawn.StoreItem.STORE_ITEM_PLANT_PICKLED_PEPPER, 1),     # 泡椒炸弹
             (Lawn.StoreItem.STORE_ITEM_PLANT_FIRE_SHROOM, 1),        # 火蘑菇
             (Lawn.StoreItem.STORE_ITEM_PLANT_AGAVE, 1),              # 龙舌兰
             (Lawn.StoreItem.STORE_ITEM_AGAVE_SKILL, 1),              # 龙舌兰技能
             (Lawn.StoreItem.STORE_ITEM_CARD_GROUP_UPGRADE, 4),       # 卡组
-            (Lawn.StoreItem.STORE_ITEM_GREENHOUSE_NIGHT, 1),         # 花园：夜晚绿房
-            (Lawn.StoreItem.STORE_ITEM_CATTAIL_DRIVER_HYPNO, 1),     # 猫尾草皮肤
+            (Lawn.StoreItem.STORE_ITEM_GREENHOUSE_NIGHT, 1),         # 花园：夜间温室
+            (Lawn.StoreItem.STORE_ITEM_CATTAIL_DRIVER_HYPNO, 1),     # 香蒲皮肤
             (Lawn.StoreItem.STORE_ITEM_FUMESHROOM_GNOME, 1),         # 菲米爱的互动小屋
         ]
         for store_item, purchase_count in store_purchases:
@@ -438,12 +438,12 @@ class CheatActions:
         lawnapp.PreNewGame(gamemode, True)
 
     def EnterMoonEndless(self):
-        # 会覆盖屋顶无尽存档，先检查是否有存档
+        # 进入月夜无尽会覆盖「屋顶(无限)」的存档，先检查存档是否存在
         lawnapp = GetLawnApp()
         targetGameMode = Lawn.GameMode.SurvivalEndlessStage5
         prevSave = f'docs/userdata/game{lawnapp.mPlayerInfo.mId}_{int(targetGameMode)}.dat'
         if lawnapp.FileExists(prevSave):
-            self.ShowErrorInGame('错误！', '该功能会覆盖屋顶无尽存档，请先删除或重命名！二次进入请直接进屋顶无尽')
+            self.ShowErrorInGame('错误！', '新开月夜无尽会覆盖「屋顶(无限)」存档，请先重命名或删除存档。续玩请直接进入「屋顶(无限)」。')
             return
         self.EnterNewGame(targetGameMode)
         board = lawnapp.mBoard

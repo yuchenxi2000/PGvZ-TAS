@@ -14,6 +14,18 @@ NS = types.SimpleNamespace
 
 
 class MenuCatalogTests(unittest.TestCase):
+    def test_spawn_and_wave_lists_share_short_zombie_names(self):
+        data = runpy.run_path(str(ROOT / 'pgvztool/ingame_pages.py'))['catalog']()
+        names = {key: (zh, en) for key, zh, en in data['zombieType']}
+        for key, zh, en in data['zombies']:
+            self.assertEqual((zh, en), names[key])
+        for zh, en in names.values():
+            self.assertFalse(en.endswith(' Zombie'), en)
+        self.assertEqual(names['Normal'][1], 'Zombie')
+        self.assertEqual(names['Polevaulter'][1], 'Pole Vaulter')
+        self.assertEqual(names['Dancer'][1], 'Dancer')
+        self.assertEqual(names['Bobsled'][1], 'Bobsled Team')
+
     def test_load_without_readlink_on_ironpython(self):
         pages = runpy.run_path(str(ROOT / 'pgvztool/ingame_pages.py'))
         with patch.object(pathlib.Path, 'resolve', side_effect=AttributeError('readlink')):

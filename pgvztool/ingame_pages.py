@@ -57,7 +57,7 @@ TRAITS = (
         ('cobPult', '玉米炮投手', 'Cob-pult'),
         ('doubleGatlingpea', '机枪八颗豆', '8-shot Gatling'),
         ('fullAreaGloomshroom', '全屏忧郁菇', 'Global Gloom'),
-        ('fullAreaUmbrella', '全屏莴苣伞', 'Global Umbrella'),
+        ('fullAreaUmbrella', '全屏萝卜伞', 'Global Umbrella'),
     )),
     ('特殊能力', 'Abilities', (
         ('chomperNoCooling', '大嘴花无冷却', 'Instant Chomper'),
@@ -70,7 +70,7 @@ TRAITS = (
     ('僵尸特性', 'Zombies', (
         ('disableTalisman', '天尸不得施法', 'No Talismans'),
         ('disableNinja', '女忍者显形', 'Reveal Ninja'),
-        ('jackInTheBoxNoExplode', '玩偶匣不爆炸', 'No Jack Blast'),
+        ('jackInTheBoxNoExplode', '小丑僵尸不爆炸', 'No Jack Blast'),
         ('jalapenoHeadNoExplode', '辣椒僵尸不爆炸', 'No Pepper Blast'),
         ('blowAwayPropeller', '螺旋桨可吹走', 'Blow Propellers'),
         ('blowAwayThrownImp', '空中小鬼可吹走', 'Blow Flying Imps'),
@@ -79,7 +79,7 @@ TRAITS = (
         ('skipLevelIntro', '跳过入场动画', 'Skip Intro'),
         ('unlockRake', '解锁萝丝', 'Unlock Rose'),
         ('diamondZenTools', '全屏花园工具', 'Garden Tools'),
-        ('scaryPotterNoDelay', '砸罐子无间隔', 'Instant Vase'),
+        ('scaryPotterNoDelay', '砸花瓶无间隔', 'Instant Vase'),
         ('zombiquariumNoBrainLimit', '水族馆无限脑子', 'No Brain Limit'),
         ('tasEnabled', '启用 TAS', 'Enable TAS'),
     )),
@@ -88,7 +88,7 @@ TRAITS = (
 DISPLAY = (
     ('场景', 'Visibility', (
         ('noFog', '移除迷雾', 'No Fog'),
-        ('transScaryPot', '罐子透视', 'See Inside Vases'),
+        ('transScaryPot', '花瓶透视', 'See Inside Vases'),
         ('visibleGhoul', '隐形僵尸显形', 'Reveal Zombies'),
         ('noCover', '去除遮挡草丛', 'No Bushes'),
         ('drawSquirrel', '显示松鼠', 'Show Squirrels'),
@@ -136,7 +136,7 @@ WEATHER = (
 )
 SCENES = (
     ('day', '白天', 'Day'), ('night', '黑夜', 'Night'), ('pool', '泳池', 'Pool'),
-    ('fog', '雾夜', 'Fog'), ('roof', '屋顶', 'Roof'), ('moon', '月夜', 'Moon'),
+    ('fog', '浓雾', 'Fog'), ('roof', '屋顶', 'Roof'), ('moon', '月夜', 'Moon'),
 )
 TRACKS = (
     ('TitleCrazyDaveMainTheme', '主菜单', 'Main Menu'),
@@ -144,14 +144,14 @@ TRACKS = (
     ('DayGrasswalk', '白天草地', 'Grasswalk'),
     ('NightMoongrains', '黑夜草地', 'Moongrains'),
     ('PoolWaterygraves', '泳池', 'Watery Graves'),
-    ('FogRigormormist', '雾夜', 'Rigor Mormist'),
+    ('FogRigormormist', '浓雾', 'Rigor Mormist'),
     ('RoofGrazetheroof', '屋顶', 'Graze the Roof'),
-    ('PuzzleCerebrawl', '砸罐子／我是僵尸', 'Cerebrawl'),
+    ('PuzzleCerebrawl', '砸花瓶／我是僵尸', 'Cerebrawl'),
     ('MinigameLoonboon', '坚果保龄球', 'Loonboon'),
     ('Conveyer', '排山倒海', 'Ultimate Battle'),
-    ('FinalBossBrainiacManiac', '僵王博士的复仇', 'Brainiac Maniac'),
+    ('FinalBossBrainiacManiac', '僵尸博士的复仇', 'Brainiac Maniac'),
     ('FinalBoss2', '僵尸博士的复仇2', 'Zomboss Revenge 2'),
-    ('ZenGarden', '禅境花园', 'Zen Garden'),
+    ('ZenGarden', '休闲花园', 'Zen Garden'),
     ('ZenGardenSH', '动态立绘', 'Animated Portraits'),
 )
 PLACER_LISTS = {
@@ -202,25 +202,25 @@ PLACE = (
     (('?row', '行', 'Row'), ('?col', '列', 'Col'), ('?index', '卡槽', 'Slot'), ('setSeedPacket', '换卡片', 'Replace Card')),
     (('?seedType', '植物', 'Plant'), ('#imitater', '模仿者', 'Imitater'), ('placePlant', '种植植物', 'Place Plant')),
     (('?zombieType', '僵尸', 'Zombie'), ('#mindCtrl', '僵尸被魅惑', 'Hypnotized'), ('placeZombie', '召唤僵尸', 'Spawn Zombie')),
-    (('?gridItemType', '物品', 'Item'), ('?scaryPotType', '罐内', 'Inside'),
+    (('?gridItemType', '物品', 'Item'), ('?scaryPotType', '瓶内', 'Inside'),
      ('?scaryPotAppearance', '外观', 'Vase'), ('placeGridItem', '放置物品', 'Place Item')),
     (('?coinType', '掉落物', 'Drop'), ('@x', 'X', 'X'), ('@y', 'Y', 'Y'), ('dropCoin', '生成掉落物', 'Drop Item')),
     (('?easyPlaceMode', '轻松放置', 'Easy Place'), ('#easyPlaceEnabled', '启用轻松放置', 'Easy Place On'),
      ('#potReverse', '花园盆栽反向', 'Flip Potted Plant')),
-    (('placeIce', '放置冰道', 'Place Ice'), ('smartLadder', '智能搭梯', 'Smart Ladders'),
+    (('placeIce', '放置冰道', 'Place Ice Trail'), ('smartLadder', '一键搭梯', 'One-Click Ladders'),
      ('givePottedPlant', '获得所选盆栽', 'Get Potted Plant'), ('giveAllPottedPlants', '获得全部盆栽', 'Get All Pots')),
 )
 TOOLS = (
     (('', '全场清理', 'Clear Board'), ('removePlants', '移除全部植物', 'Clear Plants'),
      ('removeZombies', '杀死全部僵尸', 'Kill All Zombies'), ('removeEnemies', '只杀敌方僵尸', 'Kill Enemies')),
-    (('', '指定范围', 'Target Cells'), ('?row', '行', 'Row'), ('?col', '列', 'Col'), ('removeIce', '移除冰道', 'Remove Ice')),
+    (('', '指定范围', 'Target Cells'), ('?row', '行', 'Row'), ('?col', '列', 'Col'), ('removeIce', '移除冰道', 'Remove Ice Trail')),
     (('?gridItemType', '物品', 'Item'), ('removeSelected', '移除所选范围的物品', 'Clear in Range'),
      ('removeGridItems', '移除全场该类物品', 'Clear Item Type')),
     (('?coinType', '掉落物', 'Drop'), ('removeCoins', '移除该类掉落物', 'Clear Drops'),
-     ('removeTalisman', '移除天尸诅咒', 'Lift Curse'), ('openScaryPots', '砸开罐子', 'Open Vases')),
+     ('removeTalisman', '移除天尸诅咒', 'Lift Curse'), ('openScaryPots', '砸开花瓶', 'Open Vases')),
     (('', '割草机', 'Lawn Mowers'),),
-    (('placeMower', '放置割草机', 'Place Mowers'), ('startMower', '启动割草机', 'Start Mowers'),
-     ('infiniteMowers', '无限割草机', 'Infinite Mowers'), ('removeMowers', '移除割草机', 'Clear Mowers')),
+    (('placeMower', '放置割草机', 'Place Lawn Mowers'), ('startMower', '启动割草机', 'Start Lawn Mowers'),
+     ('infiniteMowers', '无限割草机', 'Infinite Lawn Mowers'), ('removeMowers', '移除割草机', 'Clear Lawn Mowers')),
 )
 GLOBAL_PRESETS = ('0.1', '0.2', '0.25', '0.5', '1', '2', '5', '10')
 BOARD_PRESETS = ('0.25', '0.5', '1', '2', '3')

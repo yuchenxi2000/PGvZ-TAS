@@ -154,8 +154,8 @@ return;
 `Challenge.UpdateZombieSpawning()` 可以阻止 `Board.UpdateZombieSpawning()` 继续执行
 标准逻辑：
 
-- 锤僵尸使用独立的 `WhackAZombieSpawning()`；
-- 僵王、冰冻关、禅境花园、智慧树、水族馆、我是僵尸、松鼠、砸罐子和玉米轮盘关闭标准
+- 「打僵尸」使用独立的 `WhackAZombieSpawning()`；
+- 僵尸博士关卡、急冻先锋、休闲花园、智慧树、僵尸水族馆、我是僵尸、松鼠、花瓶终结者和玉米轮盘赌关闭标准
   刷新流程；
 - 坚不可摧在进入进攻阶段前暂停标准刷新，进入进攻阶段后恢复标准流程。
 

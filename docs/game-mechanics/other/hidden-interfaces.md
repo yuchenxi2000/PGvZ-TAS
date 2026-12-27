@@ -6,7 +6,7 @@
 
 ## 独立的 Limbo 挑战页
 
-`LawnApp.ShowChallengeScreen(ChallengePage.Limbo)` 会打开独立的 `ChallengeScreen`，使用当前挑战页的网格布局。旧版解谜页里的「杂项」则由 `MiniGamesWidget` 绘制横向卡片。
+`LawnApp.ShowChallengeScreen(ChallengePage.Limbo)` 会打开独立的 `ChallengeScreen`，使用当前挑战页的网格布局。旧版益智页里的「杂项」则由 `MiniGamesWidget` 绘制横向卡片。
 
 - `GameSelector` 创建了编号 118、文字为 `QUICK` 的按钮 `mChallengePageLimboButton`，但没有把它加入菜单。处理编号 118 的代码仍会关闭主菜单并打开 Limbo 页。
 - `AchievementsWidget.MouseUp()` 在点击成就页顶部返回图案时也会触发编号 118。成就页本身没有正常入口。
@@ -16,14 +16,14 @@
 
 | 模式编号 | GameMode | 行 | 列 |
 | --- | --- | --- | --- |
-| 41 | `ChallengeIce`（冰面关卡） | 1 | 1 |
-| 42 | `ChallengeZenGarden`（禅境花园） | 1 | 2 |
+| 41 | `ChallengeIce`（急冻先锋） | 1 | 1 |
+| 42 | `ChallengeZenGarden`（休闲花园） | 1 | 2 |
 | 48 | `ChallengeSquirrel`（松鼠） | 2 | 3 |
 | 49 | `TreeOfWisdom`（智慧树） | 2 | 4 |
-| 70 | `Upsell`（试玩演示） | 3 | 4 |
-| 71 | `Intro`（开场动画） | 2 | 3 |
+| 70 | `Upsell`（购买完整版） | 3 | 4 |
+| 71 | `Intro`（介绍） | 2 | 3 |
 
-`ChallengeSquirrel` 和 `Intro` 的按钮坐标重合，6 条定义只占 5 个位置。隐藏的是这个入口集合，其中禅境花园、智慧树和开场动画都有其他正常入口。
+`ChallengeSquirrel` 和 `Intro` 的按钮坐标重合，6 条定义只占 5 个位置。隐藏的是这个入口集合，其中休闲花园、智慧树和「介绍」（开场动画）都有其他正常入口。
 
 另一个枚举值 `ChallengePage.Challenge2` 的关卡已并入普通小游戏页。`UpdateButtons()` 在显示 `Challenge` 时也显示这些按钮，布局时将它们下移 4 行。
 

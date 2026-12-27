@@ -566,9 +566,9 @@ test('wave viewer opens without a level, supports battle rerolls and clears on e
     assert.deepEqual(view.args, { levelId: 8 });
     http.message({ results: [{ ...view, ok: true, value: sync(3, { status, table }) }] });
     assert.ok(model.waves.open);
-    assert.deepEqual(Array.from(model.waveTable.value.columns, column => column.name), ['Normal', 'Flag']);
+    assert.deepEqual(Array.from(model.waveTable.value.columns, column => column.name), ['Zombie', 'Flag']);
     model.setLanguage('zh');
-    assert.deepEqual(Array.from(model.waveTable.value.columns, column => column.name), ['普通僵尸', '旗帜僵尸']);
+    assert.deepEqual(Array.from(model.waveTable.value.columns, column => column.name), ['普通僵尸', '旗子僵尸']);
     model.requestWaves(true);
     const refill = http.sent.at(-1);
     assert.equal(refill.name, 'refillZombieWaves');
@@ -576,7 +576,7 @@ test('wave viewer opens without a level, supports battle rerolls and clears on e
     const rerolled = { ...table, rows: [[2, 4], [3, 2]] };
     http.message({ results: [{ ...refill, ok: true, value: sync(4, { status, table: rerolled }) }] });
     assert.equal(model.waves.table.rows[0][0], 2);
-    assert.deepEqual(Array.from(model.waveTable.value.columns, column => column.name), ['旗帜僵尸', '普通僵尸']);
+    assert.deepEqual(Array.from(model.waveTable.value.columns, column => column.name), ['旗子僵尸', '普通僵尸']);
     assert.deepEqual(Array.from(model.waveTable.value.rows[0].counts), [4, 2]);
     assert.deepEqual(Array.from(model.waveTable.value.rows, row => row.isFlag), [false, true]);
     assert.equal(model.waveTable.value.total, 11);
@@ -590,7 +590,7 @@ test('wave viewer opens without a level, supports battle rerolls and clears on e
     assert.equal(battleRefill.name, 'refillZombieWaves');
     const remaining = { ...table, rows: [[2, 4], [5, 0]] };
     http.message({ results: [{ ...battleRefill, ok: true, value: sync(6, { status: playing, table: remaining }) }] });
-    assert.deepEqual(Array.from(model.waveTable.value.columns, column => column.name), ['普通僵尸', '旗帜僵尸']);
+    assert.deepEqual(Array.from(model.waveTable.value.columns, column => column.name), ['普通僵尸', '旗子僵尸']);
     assert.deepEqual(Array.from(model.waveTable.value.rows[0].counts), [2, 4]);
     assert.equal(model.waveTable.value.rows[1].total, 5);
     assert.equal(model.waves.status.current, 1);
@@ -625,7 +625,7 @@ test('wave totals include past waves and preserve the original order of tied and
     };
     gui.bootstrap({ waves: { status: { id: 2, current: 3 }, table } });
     const { columns, rows, total } = gui.model.waveTable.value;
-    assert.deepEqual(Array.from(columns, column => column.name), ['Pail', 'Normal', 'Flag', 'Football']);
+    assert.deepEqual(Array.from(columns, column => column.name), ['Buckethead', 'Zombie', 'Flag', 'Football']);
     assert.deepEqual(Array.from(columns, column => column.total), [5, 2, 2, 0]);
     assert.deepEqual(Array.from(rows, row => row.total), [5, 0, 4]);
     assert.deepEqual(Array.from(rows, row => row.isFlag), [true, false, false]);

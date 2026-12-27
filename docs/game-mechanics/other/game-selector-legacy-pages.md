@@ -1,13 +1,13 @@
 # GameSelector 隐藏的旧版选关界面
 
-PGvZ 1.4.5 的主菜单 `GameSelector` 里仍保留小游戏、解谜、生存和额外关卡四个旧版选关界面。它们共用 `MiniGamesWidget`，可以横向滚动浏览关卡卡片。现在从「更多玩法」点击这四个按钮时，游戏会关闭主菜单，通过 `ShowChallengeScreen()` 打开独立的 `ChallengeScreen`，因此从常规入口看不到旧版界面。
+PGvZ 1.4.5 的主菜单 `GameSelector` 里仍保留小游戏、益智、生存和额外关卡四个旧版选关界面。它们共用 `MiniGamesWidget`，可以横向滚动浏览关卡卡片。现在从「更多玩法」点击这四个按钮时，游戏会关闭主菜单，通过 `ShowChallengeScreen()` 打开独立的 `ChallengeScreen`，因此从常规入口看不到旧版界面。
 
 ## 四个旧版选关界面
 
 | 界面 | GameSelector 内嵌入口 | 旧版列表的特点 | 当前入口对应的 ChallengePage |
 | --- | --- | --- | --- |
 | 小游戏 | `SwitchToMiniGames()` | 按存档解锁进度显示最多 20 张卡片，已通关的带奖杯，未全部解锁时末尾还有一张带锁的卡片。 | `Challenge` |
-| 解谜 | `SwitchToPuzzle()` | 可切换「我是僵尸」「砸罐子」和「杂项」（Limbo）。 | `Puzzle` |
+| 益智 | `SwitchToPuzzle()` | 可切换「我是僵尸」「花瓶终结者」和「杂项」（Limbo）。 | `Puzzle` |
 | 生存 | `SwitchToSurvival()` | 按生存关卡定义生成列表，`GetImageForSurvival()` 只为前 11 张卡片提供缩略图。 | `Survival` |
 | 额外关卡 | `SwitchToCreativeLevel()` | 使用 `MiniGameMode.Extra`，固定显示 11 个关卡。 | `Extra` |
 
@@ -38,9 +38,9 @@ def open_old(page):
         try:
             if page == "小游戏":
                 menu.SwitchToMiniGames()
-            elif page == "解谜":
+            elif page == "益智":
                 if not app.mPlayerInfo.mHasUnlockedPuzzleMode:
-                    old_status = "当前存档尚未解锁解谜模式"
+                    old_status = "当前存档尚未解锁益智模式"
                     return
                 menu.MoveToQuickplay(False, Lawn.GameSelectorButtons.IZombie)
             elif page == "生存":
@@ -51,7 +51,7 @@ def open_old(page):
             elif page == "额外":
                 menu.SwitchToCreativeLevel()
             else:
-                old_status = "请填写小游戏、解谜、生存或额外"
+                old_status = "请填写小游戏、益智、生存或额外"
                 return
             old_status = "已切换到" + page
         except Exception as exc:
@@ -66,11 +66,11 @@ def open_old(page):
 | 命令 | 打开的界面 |
 | --- | --- |
 | `open_old("小游戏")` | 小游戏选关页，显示当前存档已解锁的关卡。 |
-| `open_old("解谜")` | 解谜选关页，默认选中「我是僵尸」。需要已解锁解谜模式。 |
+| `open_old("益智")` | 益智选关页，默认选中「我是僵尸」。需要已解锁益智模式。 |
 | `open_old("生存")` | 生存选关页。需要通关冒险模式。 |
 | `open_old("额外")` | 额外关卡选关页。 |
 
-代码只切换菜单，不修改解锁进度。解谜入口传入具体分类 `IZombie`，因为 `MoveToQuickplay()` 收到 `GameSelectorButtons.Puzzle` 时不会切换页面。
+代码只切换菜单，不修改解锁进度。益智入口传入具体分类 `IZombie`，因为 `MoveToQuickplay()` 收到 `GameSelectorButtons.Puzzle` 时不会切换页面。
 
 ## 示例：快速游戏通关后进入旧版小游戏页
 

@@ -60,13 +60,13 @@ PGvZ 1.4.5 的空格键和战斗暂停按钮切换 `Board.mManualPaused`。`Boar
 
 游戏内修改器与网页的 `CheatOption.noCooldown` 共用原生 `EnableNoCoolDownPlanting` 属性。关闭后，已激活的卡片仍可用，下一次使用后恢复正常冷却。`CheatOption.freePlant` 通过 `Plant.GetCost()` 和 `Board.GetCurrentPlantCost()` 独立将费用设为零。
 
-这两个开关都不改写游戏调试字段 `mEasyPlantingCheat`。该字段会让 `SeedPacket.MouseDown()` 和 `CanPickUp()` 跳过卡片激活、阳光和升级前置检查，点击卡片时也会跳过辣椒封印检查。普通卡槽放置和“我是僵尸”放置流程会跳过扣费。`Board.CanPlantAt()` 会放宽空格的升级植物限制，玉米炮仍须通过两格位置检查。
+这两个开关都不改写游戏调试字段 `mEasyPlantingCheat`。该字段会让 `SeedPacket.MouseDown()` 和 `CanPickUp()` 跳过卡片激活、阳光和升级前置检查，点击卡片时也会跳过辣椒封印检查。普通卡槽放置和“我是僵尸”放置流程会跳过扣费。`Board.CanPlantAt()` 会放宽空格的升级植物限制，玉米加农炮仍须通过两格位置检查。
 
 ## 房主无敌
 
 用钩子替换 `Board.ZombiesWon(Zombie)`。若有触发判负的僵尸，就对该僵尸调用 `DieNoLoot(giveAchievements: false)`。普通僵尸越过左边界时因此会死亡，玩家不会进入原生失败流程。植物、房屋相关对象和其他单位的生命值照常处理。
 
-该钩子也拦截没有具体僵尸的 `ZombiesWon(null)` 调用。例如僵尸水族馆僵尸耗尽或玉米轮盘达到失败条件时，这次判负会被跳过，调用前已经发生的玩法状态变化仍然有效。
+该钩子也拦截没有具体僵尸的 `ZombiesWon(null)` 调用。例如僵尸水族馆僵尸耗尽或玉米轮盘赌达到失败条件时，这次判负会被跳过，调用前已经发生的玩法状态变化仍然有效。
 
 PGvZ-TAS 加载时关闭原生房主无敌钩子，改由 `Board__ZombiesWon` 读取 `cheat_option.wontLose` 执行上述判负拦截。
 
@@ -92,7 +92,7 @@ PGvZ-TAS 单独处理[窗口焦点与音频](window-focus-audio.md)。开启「�
 
 ## 跳关功能
 
-允许跳关时，圆形按钮切换 `EnableSkipLevel`，开启后才显示并启用“直接过关”。`LawnApp.PreNewGame()` 在设置游戏模式后检查资格。冒险仅限首次通关前，内置五种无尽生存、禅境花园、智慧树、无尽砸罐子、无尽我是僵尸、试玩引导模式 `Upsell`、巨人之怒 1–3 和奇人异尸 1 禁用；判定为禁用时也会关闭 `EnableSkipLevel`。
+允许跳关时，圆形按钮切换 `EnableSkipLevel`，开启后才显示并启用“直接过关”。`LawnApp.PreNewGame()` 在设置游戏模式后检查资格。冒险仅限首次通关前，内置五种无尽生存、休闲花园、智慧树、「花瓶终结者(无限)」、「我是僵尸-（无限）」、「购买完整版」`Upsell`、「巨人之怒1」至「巨人之怒3」 和「奇人异尸」 禁用；判定为禁用时也会关闭 `EnableSkipLevel`。
 
 点击“直接过关”时，若当前有 `Board`，生存玩法先将 `Challenge.mSurvivalStage` 写成 5（轮次从 0 编号）。然后调用 `RemoveAllZombies()` 清理仍活着的僵尸，调用 `FadeOutLevel()` 进入原生结算，最后把 `mBoardFadeOutCounter` 设为 200。正常淡出路径倒计时归零时设置 `mLevelComplete`，随后由 `LawnApp.CheckForGameEnd()` 处理进度和场景切换。
 
