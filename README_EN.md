@@ -61,7 +61,7 @@ See the [scripting guide](docs/mod/user-guide/scripting.md) and the [local and o
 
 ## Technical Report
 
-The [PGvZTool technical report (Chinese)](docs/technical-report.md) describes the architecture of v1.19.2 and the design decisions behind script timing, web communication, and cross-platform support.
+The [PGvZTool technical report (in Chinese)](docs/technical-report.md) describes the current architecture, including how the framework schedules scripts, how TAS restores game state, and how the in-game panel and web UI share actions and settings.
 
 ## License
 

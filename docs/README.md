@@ -1,6 +1,6 @@
 # 文档目录
 
-[PGvZTool 技术报告](technical-report.md)概述 v1.19.2 的系统架构、关键设计与兼容性限制。
+[PGvZTool 技术报告](technical-report.md)概述当前系统架构、关键设计与兼容性限制。设计变更时直接更新这份报告，小版本沿用同一份文档。历次改动见[更新日志](../CHANGELOG.md)，旧稿可从 [Git 历史](https://github.com/yuchenxi2000/PGvZ-TAS/commits/main/docs/technical-report.md)查阅。
 
 | 文件夹 | 内容 |
 |---|---|

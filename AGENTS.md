@@ -15,6 +15,8 @@ The mod has its own version number and supports only the latest game versions de
 
 ### Documentation and reverse engineering
 
+- Maintain a single Chinese [technical report](docs/technical-report.md) for the current design across releases. Update it in the same change whenever the architecture, design rationale, or key trade-offs change, including in minor and patch releases. Keep the path stable and use Git history for older designs. Do not create per-version copies or pin the report to a release number.
+- Keep the abstract focused on the project's purpose and the report's scope. Use concise noun phrases for section headings. In the body, explain each design problem and its constraints, the chosen approach, and why it works, including significant limitations. Link to focused documents for implementation details and usage instructions. Record routine changes that leave the design intact in the changelog without rewriting the report.
 - Before decompiling the game, search `docs/` and `typings/`; the relevant behavior may already be documented.
 - Use the [documentation index](docs/README.md). Store mod user guides in `docs/mod/user-guide/`, implementation details in `docs/mod/internals/`, and game mechanics in `docs/game-mechanics/{plants,zombies,levels,other}/` according to the main topic. Keep document links synchronized when moving files.
 - Record durable discoveries about game internals in a focused Chinese document under `docs/`, one topic per file. Keep this file limited to agent workflow, constraints, and navigation.

@@ -1,6 +1,6 @@
 # 波次时间操作实现
 
-本文说明 PGvZ-TAS 如何在当前支持的 PGvZ 1.4.3 中实现 `Prejudge`、`Until` 和 `DelayA`。
+本文说明 PGvZ-TAS 如何实现 `Prejudge`、`Until` 和 `DelayA`。支持的游戏版本见[版本声明](../../../pgvz/version.py)。
 游戏侧的倒计时和刷新流程见[僵尸波次刷新机制](../../game-mechanics/levels/zombie-spawning.md)。
 
 ## 1. 实现范围

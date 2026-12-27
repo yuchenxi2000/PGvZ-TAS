@@ -63,7 +63,7 @@
 
 ## 技术报告
 
-[PGvZTool 技术报告](docs/technical-report.md)介绍 v1.19.2 的系统架构，以及脚本计时、网页通信和跨平台适配的设计思路。
+[PGvZTool 技术报告](docs/technical-report.md)介绍当前系统架构，说明脚本如何计时、TAS 如何恢复战场，以及游戏内面板与网页如何共享操作和设置。
 
 ## 开源协议
 
