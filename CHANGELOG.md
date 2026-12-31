@@ -14,6 +14,7 @@
 - 在 [AGENTS.md](AGENTS.md) 中记录 GitHub 正式版的打包、推送、打标签、附件校验和发布流程，补充 Release 标题与说明的写法。
 - 补充[巨型坚果的命中判定](docs/game-mechanics/plants/giant-wallnut.md)，解释屋顶和月夜场景中只有从第一列出发才能撞击僵尸的原因。
 - 新增[待办列表](TODO.md)，在 [AGENTS.md](AGENTS.md) 中约定适配新版游戏时复查等待官方更新的事项。
+- 记录[休闲花园的盆栽类型与容量](docs/game-mechanics/plants/zen-garden-potted-plants.md)，补充巨型坚果盆栽通过稳定性检查后纳入批量获取的计划。
 
 ## [2.0.1] - 2026-12-27
 
