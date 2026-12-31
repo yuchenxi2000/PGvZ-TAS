@@ -24,7 +24,7 @@ For terrain editing or Python debugging, select **Open Web UI** at the top right
 
 ## In-game panel
 
-Use **Prev** and **Next** to turn pages. Select **English** or **中文** to change the panel language. The game restores your switches, panel language and last page at startup.
+Use the arrows at the bottom left to switch panel pages. In a dropdown list, use the blue `◀` and `▶` buttons to turn pages, the red `×` to clear the search, and the brown `⏎` to go back. Select **English** or **中文** to change the panel language. The game restores your switches, panel language and last page at startup.
 
 Opening the panel pauses combat. **Minimize** restores the previous pause state. Zen Garden and the Tree of Wisdom continue running.
 

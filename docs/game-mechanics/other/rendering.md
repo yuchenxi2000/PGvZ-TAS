@@ -57,6 +57,47 @@ Camera 的界面坐标。铲子和手套在 `BottomUi` 的 `Board.DrawShovel()` 
 绘制辅助函数位于 `pgvztool/overlay.py`。`pgvztool/hook.py` 管理 `Board.Draw()`、
 `SeedBank.Draw()` 等挂钩及 Camera 变换。
 
+### 面板图标与图集加载
+
+Windows 版 PGvZ 1.4.5 中，`Sexy.AtlasResources` 的 5,172 个图块来自 91 张图集。
+`Sexy.AtlasResources_600x1000` 的 `UNPACK_INFO` 描述图块在纹理中的起点、逻辑宽高、分帧行列数和
+`mInvScale`。按 `PrimitiveBatch.Draw()` 的取样规则，起点直接使用纹理坐标，取样宽高为逻辑宽高乘以
+`mInvScale`（默认 1）。`Sexy.Resources` 同时包含整张图集和独立图片，例如 `IMAGE_CLASSIC_CARD_GROUP`。
+可用 `Content/resources.xml` 核对所属资源组及是否随语言变化，字段声明本身无法说明当前场景是否已加载。
+
+`GameSelector` 的「更多玩法」返回箭头使用 `IMAGE_REANIM_SELECTORSCREEN_MOREWAYS_BACK`
+（55 × 43），来自 `IMAGE_DIALOG`，不含文字。图鉴的 `IMAGE_ALMANAC_BACKBUTTON`（123 × 47）
+来自随语言切换的 `IMAGE_LOC_EN`，文字已经画在图中。两者都属于 `LoadingImages`。
+
+1.4.5 的 `DrawImageMirror(image, 目标矩形, 源矩形, mirror)` 始终水平镜像，忽略最后一个参数。
+需要控制方向时用接受 `x, y` 的重载。
+
+PGvZ 1.4.5 的 `Resources.ExtractLoadingImagesResources()` 在启动时加载 `IMAGE_SEEDATLAS`。
+其中的 `IMAGE_ACCELERATION_01` 是 38 × 38 的单箭头。面板用
+`Graphics.DrawImageMirror(image, x, y, mirror)` 在控件局部坐标绘制，只有向左时才镜像。
+
+`GameButton.DrawStoneButton()` 从控件顶部按原高绘制 45 像素高的石质底图。面板翻页按钮的
+点击区域高 60 像素，按点击区域居中会让箭头偏低。`Board.DrawTopRightUI()` 在宽 45 像素的
+加速按钮上从 `(4, 0)` 绘制单箭头。面板沿用同一纵向位置，横向按按钮宽度居中，按下时向右下各移 1 像素。
+
+禅境花园的 `IMAGE_ZEN_PREV_GARDEN` 和 `IMAGE_ZEN_NEXT_GARDEN` 属于另一组资源。
+低内存设备上，`LawnApp.DelayLoadZenGardenResources()` 会按场景加载或卸载这组资源，主菜单和战斗中不能依赖它们。
+
+### 面板字体与符号居中
+
+PGvZ 1.4.5 的 `Content/resources.xml` 将 `FONT_HOUSEOFTERROR16` 指向思源黑体
+`SourceHanSansSC-Heavy.otf`，字号 24，描边 2。关卡名称、种植提示和商店升级数量都用这份字体。
+面板正文用的 `FONT_DWARVENTODCRAFT15` 缺少 `◀`、`▶` 和 `⏎`。游戏逐个创建字体资源，
+没有给这份正文字体添加后备字库。
+
+`StashFont.Duplicate()` 返回原对象，`Graphics.SetFont()` 会写入字体缩放。面板为符号单独创建
+`StashFont`，复用思源黑体的 `mSystem` 和 `mEffects`。按 `ResourceManager` 的换算规则用字号的
+4/3 向 FontStashSharp 请求字形。下拉三角跟随正文使用 23 或 18 像素。列表翻页和返回符号用
+36 像素，清除搜索用 28 像素，矮行按可用高度缩小。
+
+左右三角的字宽相同，字形左右留白却不同。布局时用 `GetGlyphs()` 取包含描边的 `Bounds`，
+计入 `StashFont.DrawStringLayer()` 将绘制原点向左上偏移的描边宽度，再按实际边界居中。
+
 ### 僵尸血条
 
 `DrawZombieHpAll()` 直接扫描 `Board.mZombies`，绘制存活且有头的对象，包括魅惑僵尸。

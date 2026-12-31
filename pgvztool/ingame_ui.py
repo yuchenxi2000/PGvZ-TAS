@@ -22,6 +22,15 @@ if sys.platform == 'darwin':
 
 _PREV, _NEXT, _LANGUAGE, _OPEN_WEB = 900, 901, 902, 903
 _LIST_SIZE = 15
+_BUTTON_COLORS = {
+    'action': (48, 49, 74), 'primary': (38, 88, 76), 'selected': (92, 77, 40),
+    'select': (39, 55, 85), 'back': (111, 63, 33), 'list_page': (29, 83, 128), 'reset': (120, 45, 60),
+}
+_HOVER_COLORS = {'back': (149, 83, 38), 'list_page': (42, 105, 157), 'reset': (160, 57, 73)}
+_SYMBOLS = {
+    'close': ('back', '⏎'), 'reset': ('reset', '×'),
+    'earlier': ('list_page', '◀'), 'later': ('list_page', '▶'),
+}
 
 
 def open_web_console():
@@ -73,11 +82,64 @@ def _color(r, g, b):
     return Sexy.SexyColor(r, g, b).Color
 
 
+def _symbol_font(size):
+    # StashFont.Duplicate() 返回原对象。单独建一层，复用思源黑体字库和描边。
+    source = Sexy.Resources.FONT_HOUSEOFTERROR16
+    font = Sexy.StashFont()
+    font.AddLayer(source.mSystem.GetFont(size * 4.0 / 3))
+    font.mEffects = source.mEffects
+    return font
+
+
+def _glyph_bounds(font, symbol):
+    # StashFont.DrawStringLayer 会将描边文字的绘制原点向左上移动描边宽度。
+    scale = font.scale
+    zero = type(scale).Zero
+    effect = font.mEffects
+    glyph = font.GetFontLayer(0).GetGlyphs(symbol, zero, zero, scale, 0.0, 0.0, effect.Item1, effect.Item2)[0]
+    box = glyph.Bounds
+    return box.X - effect.Item2, box.Y - effect.Item2, box.Width, box.Height
+
+
+def _draw_button(g, button, style):
+    x, y, w, h = button.mX, button.mY, button.mWidth, button.mHeight
+    over = button.mIsOver
+    background = _HOVER_COLORS.get(style, (72, 77, 108)) if over else _BUTTON_COLORS[style]
+    g.SetColor(_color(*background))
+    g.FillRect(x, y, w, h)
+    if style == 'back' or (over and style == 'list_page'):
+        border = (255, 211, 115)
+    elif style == 'reset':
+        border = (255, 148, 156)
+    elif style == 'list_page':
+        border = (113, 202, 255)
+    else:
+        border = (221, 181, 96) if style == 'selected' or over else (95, 106, 142)
+    g.SetColor(_color(*border))
+    g.DrawRect(x, y, w - 1, h - 1)
+
+
 def _checkbox_image(source):
     width = 38
     icon = Sexy.Image(source, source.mS, source.mT, width, round(width * source.mHeight / source.mWidth))
     icon.mInvScale = source.mInvScale * source.mWidth / width
     return icon
+
+
+class PageArrow(Sexy.Widget):
+    """在原生石质按钮上叠加箭头，点击仍由按钮处理。"""
+    def __init__(self):
+        super().__init__()
+        self.mMouseVisible = False
+
+    def Draw(self, g):
+        icon = Sexy.AtlasResources.IMAGE_ACCELERATION_01
+        shift = 1 if self.mParent.IsButtonDown() else 0
+        mirror = self.mParent.mId == _PREV
+        # 石质底图按原高绘制，沿用 Board.DrawTopRightUI 的顶部对齐和按下偏移。
+        gap = self.mWidth - icon.mWidth
+        x = gap // 2 if mirror else (gap + 1) // 2
+        g.DrawImageMirror(icon, x + shift, shift, mirror)
 
 
 class TextInput(Sexy.IMECompatibleWidget):
@@ -267,6 +329,7 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
         self.compact = Sexy.Resources.FONT_DWARVENTODCRAFT12
         self.icons = [_checkbox_image(Sexy.AtlasResources.IMAGE_OPTIONS_CHECKBOX0),
                       _checkbox_image(Sexy.AtlasResources.IMAGE_OPTIONS_CHECKBOX1)]
+        self.symbol_fonts = {}
         self.back = menu.GetType().GetField('mBackToGameButton').GetValue(menu)
         self.hidden = [scroll] + [menu.GetType().GetField(name).GetValue(menu)
                                   for name in ('mPlusButton', 'mMinusButton')]
@@ -283,6 +346,9 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
             self.version_labels.append(label)
         self.prev = Lawn.GameButton.MakeButton(_PREV, self, '')
         self.next = Lawn.GameButton.MakeButton(_NEXT, self, '')
+        self.page_arrows = (PageArrow(), PageArrow())
+        self.prev.AddWidget(self.page_arrows[0])
+        self.next.AddWidget(self.page_arrows[1])
         self.language_button = Lawn.GameButton.MakeButton(_LANGUAGE, self, '')
         self.AddWidget(self.prev)
         self.AddWidget(self.next)
@@ -323,8 +389,6 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
             label.mScale = min(1.0, line / self.compact.GetHeight(),
                                side / max(1, self.compact.StringWidth(label.mText)))
             label.Resize(self.mX, top + line * index, side, line)
-        self.prev.SetLabel(self.tr('上一页', 'Prev'))
-        self.next.SetLabel(self.tr('下一页', 'Next'))
         self.language_button.SetLabel(self.tr('English', '中文'))
         self.back.SetLabel(self.tr('最小化', 'Minimize'))
 
@@ -335,6 +399,8 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
         w = min(130, self.mWidth // 7)
         self.prev.Resize(0, self.mHeight - 65, w, 60)
         self.next.Resize(w + 10, self.mHeight - 65, w, 60)
+        for arrow in self.page_arrows:
+            arrow.Resize(0, 0, w, 60)
         back_x = self.mX + self.mWidth - w - 24
         self._back_bounds = (back_x, menu.mHeight - 65, w + 24, 60)
         self.language_button.Resize(back_x - self.mX - w - 10, self.mHeight - 65, w, 60)
@@ -455,6 +521,12 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
         font = self.font if self.font.StringWidth(text) <= w - 8 else self.compact
         self.labels.append((font, _fit(font, text, w - 8), x, y, w, h, color))
 
+    def _measure_symbol(self, symbol, size):
+        if size not in self.symbol_fonts:
+            self.symbol_fonts[size] = _symbol_font(size)
+        font = self.symbol_fonts[size]
+        return font, _glyph_bounds(font, symbol)
+
     def _cell(self, key, label, x, y, w, h, style='action'):
         if not key:
             self._label(label, x, y, w, h)
@@ -478,25 +550,50 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
                 entry.mOldY = entry.mY
             entry.SetVisible(True)
             return
+        symbol = None
         if key.startswith('?'):
             name = key[1:]
             label = (label + '  ' if label else '') + self._caption(name)
-            style = 'select'
+            style, symbol = 'select', '▼'
+        elif key in _SYMBOLS:
+            style, symbol = _SYMBOLS[key]
         check = key.startswith(('#', '+'))
         if check:
             style = 'check'
         button = self.buttons[len(self.cells)]
         self.cells.append((button, key, style))
-        width = w - (49 if check else 34 if style == 'select' else 16)
-        button.mFont = self.font if self.font.StringWidth(label) <= width else self.compact
-        label = _fit(button.mFont, label, width)
-        button.mLabel = label + (' ▼' if style == 'select' else '')
+        button.Resize(x + 3, y + 3, w - 6, h - 6)
+        width = w - (49 if check else 16)
+        if style == 'select':
+            # 与两档正文字号一致，切换小字时重新测量三角占用的宽度。
+            for text_font, size in ((self.font, 23), (self.compact, 18)):
+                font, (left, top, sw, sh) = self._measure_symbol(symbol, size)
+                extra = sw + 8
+                if text_font.StringWidth(label) + extra <= width:
+                    break
+            button.mFont = text_font
+            width -= extra
+        else:
+            button.mFont = self.font if self.font.StringWidth(label) <= width else self.compact
+        button.mLabel = _fit(button.mFont, label, width)
         button.mLabelJustify = -1 if check else 0
         button.mTextOffsetX = 42 if check else 0
+        if symbol:
+            # 下拉框的名称与三角整体居中，独立按钮只按符号的实际边界居中。
+            if style == 'select':
+                text_width = button.mFont.StringWidth(button.mLabel)
+                start = (button.mWidth - text_width - extra) // 2
+                button.mTextOffsetX = start - (button.mWidth - text_width) // 2
+                sx = button.mX + start + text_width + 8 - left
+            else:
+                size = min(28 if key == 'reset' else 36, button.mHeight - 6)
+                font, (left, top, sw, sh) = self._measure_symbol(symbol, size)
+                sx = button.mX + (button.mWidth - sw) // 2 - left
+            sy = button.mY + (button.mHeight - sh) // 2 - top
+            self.symbols.append((button, font, symbol, sx, sy))
         button.mButtonOffsetY = max(0, (h - 6 - self.icons[0].mHeight) // 2) if check else 0
         button.mButtonImage = self.icons[int(self._checked(key))] if check else None
         button.SetColor(0, _color(243, 244, 255))
-        button.Resize(x + 3, y + 3, w - 6, h - 6)
         button.SetVisible(True)
 
     def _row(self, row, *specs):
@@ -510,6 +607,7 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
     def build(self):
         self.cells = []
         self.labels = []
+        self.symbols = []
         self.used = 0
         self.body = self.mHeight - 87
         self.rows = 7
@@ -623,8 +721,11 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
                         if not query or any(query in str(t).lower() for t in item[first:3])]
         self.count = max(1, (len(self.matches) + _LIST_SIZE - 1) // _LIST_SIZE)
         self.offset %= self.count
-        self._row(0, ('@search', '输入名称筛选', 'Filter by name'), ('reset', '清除搜索', 'Clear Search'),
-                  ('close', '返回', 'Back'))
+        height = self.body // self.rows
+        back_x = self.mWidth * 2 // 3
+        self._cell('@search', self.tr('输入名称筛选', 'Filter by name'), 0, 0, back_x - height, height)
+        self._cell('reset', '', back_x - height, 0, height, height)
+        self._cell('close', '', back_x, 0, self.mWidth - back_x, height)
         current = self._selected(name)
         start = self.offset * _LIST_SIZE
         for i, item in enumerate(self.matches[start:start + _LIST_SIZE]):
@@ -636,7 +737,11 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
             self._row(3, ('', '没有匹配项', 'No matches'))
 
         count = '{} / {}   ·   {}'.format(self.offset + 1, self.count, len(self.matches))
-        self._row(6, ('earlier', '上一组', 'Previous'), ('', count + ' 项', count + ' items'), ('later', '下一组', 'Next'))
+        total = ('', count + ' 项', count + ' items')
+        if self.count > 1:
+            self._row(6, ('earlier', '', ''), total, ('later', '', ''))
+        else:
+            self._row(6, total)
 
     def _refresh_waves(self, force=False):
         status = zombie_waves.to_dict()['status']
@@ -657,7 +762,7 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
     def _wave_view(self):
         if not self.waves:
             self._row(3, ('', '当前关卡没有可用的出怪表', 'No waves available for this level'))
-            self._row(6, ('close', '返回出怪设置', 'Back to Spawns'))
+            self._row(6, ('close', '', ''))
             return
         table = self.waves['table']
         rows = table['rows']
@@ -672,7 +777,7 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
         self.rows = 10
         wave = '{}/{}'.format(current, len(rows))
         self._row(0, ('', '当前波 ' + wave, 'Wave ' + wave), ('jump', '定位当前波', 'Current'),
-                  ('refillZombieWaves', '重新填充', 'Refill'), ('close', '返回', 'Back'))
+                  ('refillZombieWaves', '重新填充', 'Refill'), ('close', '', ''))
         def row_at(index, texts, color):
             for j, text in enumerate(texts):
                 self._label(text, j * self.mWidth // 6, index * self.body // 10,
@@ -695,16 +800,13 @@ class InGameMenu(Sexy.Widget, Sexy.ButtonListener):
                   ('col-', '上组种类', 'Prev Types'), ('col+', '下组种类', 'Next Types'))
 
     def Draw(self, g):
-        for button, key, style in self.cells:
-            if style == 'check':
-                continue
-            background = {'primary': (38, 88, 76), 'select': (39, 55, 85), 'selected': (92, 77, 40)}.get(style, (48, 49, 74))
-            if button.mIsOver:
-                background = (72, 77, 108)
-            g.SetColor(_color(*background))
-            g.FillRect(button.mX, button.mY, button.mWidth, button.mHeight)
-            g.SetColor(_color(221, 181, 96) if style == 'selected' or button.mIsOver else _color(95, 106, 142))
-            g.DrawRect(button.mX, button.mY, button.mWidth - 1, button.mHeight - 1)
+        for button, _, style in self.cells:
+            if style != 'check':
+                _draw_button(g, button, style)
+        for button, font, symbol, x, y in self.symbols:
+            g.SetFont(font)
+            g.SetColor(_color(255, 224, 113) if button.mIsOver else _color(243, 244, 255))
+            g.DrawString(symbol, x, y)
         for font, text, x, y, w, h, color in self.labels:
             g.SetColor(_color(*color))
             g.SetFont(font)

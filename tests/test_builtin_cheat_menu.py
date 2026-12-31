@@ -107,6 +107,8 @@ class Widget:
     def __init__(self, *args):
         self.mParent = None
         self.mVisible = True
+        self.mIsOver = False
+        self.mIsDown = False
         self.mX = self.mY = self.mWidth = self.mHeight = 0
 
     def Resize(self, x, y, width, height):
@@ -136,10 +138,43 @@ class Widget:
     MarkDirty = GotFocus = LostFocus = RemovedFromManager = TouchEnded = SetColor
 
 
+class StoneButton(Widget):
+    def __init__(self, key, listener, label):
+        super().__init__()
+        self.mId = key
+        self.mLabel = label
+        self.mBtnNoDraw = False
+
+    def IsButtonDown(self):
+        return self.mIsDown and self.mIsOver
+
+
 class Label(Widget):
     def __init__(self, text, font, color):
         super().__init__()
         self.mText = text
+
+
+class SymbolFont:
+    class Vector:
+        Zero = (0, 0)
+
+    scale = Vector()
+
+    def AddLayer(self, layer):
+        self.layer = layer
+
+    def GetFontLayer(self, index):
+        return [self.layer][index]
+
+
+class SymbolLayer:
+    def __init__(self, size):
+        self.size = size
+
+    def GetGlyphs(self, ch, start, end, scale, spacing, line_spacing, effect, stroke):
+        x = {'◀': 2, '▶': 4}.get(ch, 0)
+        return [NS(Bounds=NS(X=x, Y=10, Width=int(self.size * 0.65), Height=int(self.size * 0.75)))]
 
 
 class InGameMenuTests(unittest.TestCase):
@@ -156,12 +191,16 @@ class InGameMenuTests(unittest.TestCase):
         self.sync.settings.set_panel.side_effect = self.sync.settings.panel.update
         self.app = NS(mBoard=None, mGameScene='Menu', mGameMode='Adventure', applicationStoragePath=self.tmp.name)
         self.keys = NS(Return=13, Escape=27, Tab=9, Back=8, Delete=46, Left=37, Right=39, Home=36, End=35)
-        lawn = NS(NewLawnButton=Widget, GameButton=NS(MakeButton=Widget), GameScenes=NS(Playing='Playing'),
+        lawn = NS(NewLawnButton=Widget, GameButton=NS(MakeButton=StoneButton), GameScenes=NS(Playing='Playing'),
                   Label=Label, LawnApp=NS(OpenUrl=Mock()),
                   GameMode=NS(ChallengeZenGarden='Garden', TreeOfWisdom='Tree', Intro='Intro', Upsell='Upsell'))
         sexy = Mock(Widget=Widget, HyperlinkWidget=Widget, IMECompatibleWidget=Widget, ButtonListener=type('Listener', (), {}),
                     KeyCode=self.keys, GlobalStaticVars=NS(gLawnApp=self.app, gSexyAppBase=self.app))
         sexy.Constants.Language = sexy.Constants.LanguageIndex.zh_cn
+        sexy.AtlasResources.IMAGE_ACCELERATION_01 = NS(mWidth=38, mHeight=38)
+        sexy.StashFont = SymbolFont
+        sexy.Resources.FONT_HOUSEOFTERROR16.mEffects = NS(Item1='Stroked', Item2=4)
+        sexy.Resources.FONT_HOUSEOFTERROR16.mSystem.GetFont.side_effect = SymbolLayer
         sexy.Resources.FONT_DWARVENTODCRAFT15 = NS(
             StringWidth=lambda s: sum(14 if c.isascii() else 21 for c in s), GetHeight=lambda: 30)
         sexy.Resources.FONT_DWARVENTODCRAFT12 = NS(
@@ -377,6 +416,121 @@ class InGameMenuTests(unittest.TestCase):
         self.assertTrue(board.mManualPaused)
         self.assertIs(self.home.mParent, self.dialog)
 
+    def test_main_page_arrows_use_mirrored_game_icon_even_with_picker_open(self):
+        icon = self.scope['Sexy'].AtlasResources.IMAGE_ACCELERATION_01
+        self.go(2)
+        self.press('?seedType')
+        for width, height in ((800, 500), (810, 500), (1000, 600)):
+            self.wm.mWidth, self.wm.mHeight = width, height
+            self.home.refresh(self.dialog)
+            left, right = self.home.page_arrows
+            for button, arrow, mirror in ((self.home.prev, left, True), (self.home.next, right, False)):
+                self.assertIsInstance(button, StoneButton)
+                self.assertFalse(button.mBtnNoDraw)
+                self.assertEqual(button.mLabel, '')
+                self.assertIs(arrow.mParent, button)
+                self.assertFalse(arrow.mMouseVisible)
+                self.assertEqual(button.mHeight, 60)
+                for pressed in (False, True):
+                    button.mIsOver, button.mIsDown = True, pressed
+                    g = Mock()
+                    arrow.Draw(g)
+                    # 原生 45 像素宽的加速按钮从 (4, 0) 起绘，左箭头对称放置。
+                    x = (button.mWidth - 45) // 2 + 4
+                    if mirror:
+                        x = button.mWidth - icon.mWidth - x
+                    g.DrawImageMirror.assert_called_once_with(icon, x + int(pressed), int(pressed), mirror)
+            self.home.ButtonDepress(self.scope['_LANGUAGE'])
+        self.home.ButtonDepress(self.scope['_NEXT'])
+        self.assertIsNone(self.home.popup)
+        self.assertEqual(self.home.page, 'tools')
+
+    def test_picker_arrows_wrap_and_disappear_for_short_results(self):
+        self.go(2)
+        self.press('?seedType')
+        self.press('earlier')
+        self.assertEqual(self.home.offset, self.home.count - 1)
+        self.press('later')
+        self.assertEqual(self.home.offset, 0)
+        for query in ('Sunflower', 'no such plant'):
+            self.home.edited('search', query)
+            keys = [key for _, key, _ in self.home.cells]
+            self.assertNotIn('earlier', keys)
+            self.assertNotIn('later', keys)
+            self.assertIn('close', keys)
+        self.press('reset')
+        self.press('later')
+        self.assertEqual(self.home.offset, 1)
+        self.press('close')
+        self.assertIsNone(self.home.popup)
+        self.assertEqual(self.home.page, 'place')
+
+    def test_picker_symbols_centered_and_clear_button_square(self):
+        self.go(2)
+        self.press('?seedType')
+        source = self.scope['Sexy'].Resources.FONT_HOUSEOFTERROR16
+        for width, height in ((1000, 600), (800, 500)):
+            self.wm.mWidth, self.wm.mHeight = width, height
+            self.home.refresh(self.dialog)
+            cells = {key: (b, style) for b, key, style in self.home.cells}
+            glyphs = {b: (font, ch, x, y) for b, font, ch, x, y in self.home.symbols}
+            g = Mock()
+            self.home.Draw(g)
+            for key, symbol, style in [('earlier', '◀', 'list_page'), ('later', '▶', 'list_page'),
+                                       ('close', '⏎', 'back'), ('reset', '×', 'reset')]:
+                button, current_style = cells[key]
+                self.assertEqual((current_style, button.mLabel), (style, ''))
+                font, ch, x, y = glyphs[button]
+                self.assertEqual(ch, symbol)
+                self.assertIs(font.mEffects, source.mEffects)
+                expected = 28 if key == 'reset' else (36 if height == 600 else button.mHeight - 6)
+                self.assertEqual(font.layer.size, expected * 4 / 3)
+                left, top, w, h = self.scope['_glyph_bounds'](font, ch)
+                self.assertEqual((left, top), ({'◀': -2, '▶': 0}.get(ch, -4), 6))
+                self.assertLessEqual(h, button.mHeight - 6)
+                self.assertEqual(x + left, button.mX + (button.mWidth - w) // 2)
+                self.assertEqual(y + top, button.mY + (button.mHeight - h) // 2)
+                g.DrawString.assert_any_call(ch, x, y)
+            reset = cells['reset'][0]
+            self.assertEqual(reset.mWidth, reset.mHeight)
+            self.assertLess(self.entry.mX + self.entry.mWidth, reset.mX)
+            self.assertLess(reset.mX + reset.mWidth, cells['close'][0].mX)
+            self.assertGreater(self.entry.mWidth, self.home.mWidth // 2)
+            self.home.ButtonDepress(self.scope['_LANGUAGE'])
+        colors = self.scope['_BUTTON_COLORS']
+        self.assertEqual(len({colors[s] for s in ('action', 'selected', 'reset', 'back', 'list_page')}), 5)
+        self.entry.insert('Sunflower')
+        self.assertEqual([s[2] for s in self.home.symbols], ['×', '⏎'])
+        self.press('reset')
+        self.assertEqual((self.home.popup, self.entry.text, self.home.offset), ('seedType', '', 0))
+        self.assertEqual([s[2] for s in self.home.symbols], ['×', '⏎', '◀', '▶'])
+
+    def test_picker_labels_keep_font_arrow_even_when_truncated(self):
+        self.wm.mWidth, self.wm.mHeight = 800, 500
+        self.home.refresh(self.dialog)
+        self.go(2)
+        button, font, ch, _, _ = self.home.symbols[0]
+        self.assertIs(button.mFont, self.home.font)
+        self.assertEqual((ch, font.layer.size), ('▼', 23 * 4 / 3))
+        with patch.object(self.home, '_caption', return_value='X' * 100):
+            self.home.build()
+        self.assertTrue(self.home.cells[0][0].mLabel.endswith('…'))
+        self.assertEqual(len(self.home.symbols), sum(k.startswith('?') for _, k, _ in self.home.cells))
+        for button, font, ch, x, y in self.home.symbols:
+            self.assertEqual(ch, '▼')
+            self.assertIs(button.mFont, self.home.compact)
+            self.assertEqual(font.layer.size, 18 * 4 / 3)
+            left, top, width, height = self.scope['_glyph_bounds'](font, ch)
+            self.assertEqual(y + top, button.mY + (button.mHeight - height) // 2)
+            label_width = button.mFont.StringWidth(button.mLabel)
+            start = button.mX + (button.mWidth - label_width) // 2 + button.mTextOffsetX
+            self.assertEqual(x + left - (start + label_width), 8)
+            right = button.mX + button.mWidth - (x + left + width)
+            self.assertGreaterEqual(right, 4)
+            self.assertLessEqual(abs(start - button.mX - right), 1)
+        self.go(1)
+        self.assertFalse(self.home.symbols)
+
     def test_language_switch_updates_footer_and_picker_without_changing_drafts(self):
         self.assertEqual(self.home.language_button.mLabel, 'English')
         self.go(2)
@@ -388,9 +542,8 @@ class InGameMenuTests(unittest.TestCase):
         self.assertEqual((self.entry.text, self.entry.hint), ('Sunflower', 'Filter by name'))
         buttons = {key: button.mLabel for button, key, _ in self.home.cells}
         self.assertEqual(buttons['pick=0'], 'Sunflower')
-        self.assertEqual(buttons['close'], 'Back')
-        self.assertEqual([w.mLabel for w in (self.home.prev, self.home.next, self.home.language_button,
-                                             self.home.back)], ['Prev', 'Next', '中文', 'Minimize'])
+        self.assertEqual(buttons['close'], '')
+        self.assertEqual((self.home.language_button.mLabel, self.home.back.mLabel), ('中文', 'Minimize'))
         self.assertEqual(self.sync.settings.panel, {'page': 'place', 'language': 'en'})
         self.home.ButtonDepress(self.scope['_LANGUAGE'])
         self.assertEqual(self.entry.hint, '输入名称筛选')
@@ -693,6 +846,7 @@ class InGameMenuTests(unittest.TestCase):
         self.dispatcher.invoke_action.return_value = {
             'action': 'sync', 'state': {'waves': {'status': status, 'table': table}}}
         self.press('waves')
+        self.assertEqual([s[2] for s in self.home.symbols], ['⏎'])
         self.assertEqual(self.pages.wave_columns(table)[0], [1, 0, 3, 2, 4])
         self.press('col+')
         self.press('row+')
@@ -703,6 +857,7 @@ class InGameMenuTests(unittest.TestCase):
         self.home.refresh(self.dialog)
         self.assertIsNone(self.home.waves)
         self.assertEqual([key for b, key, style in self.home.cells], ['close'])
+        self.assertEqual([s[2] for s in self.home.symbols], ['⏎'])
 
 
 if __name__ == '__main__':

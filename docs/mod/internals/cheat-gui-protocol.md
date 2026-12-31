@@ -255,6 +255,7 @@ sync_reg.push_state(cheat=('daisyMode', 'danceMode'), weather=None)
 - [展开修改器时的战斗暂停](../../game-mechanics/other/built-in-cheat-menu.md#展开修改器时的战斗暂停)只影响当前战斗。手动暂停标记不进入网页状态，也不写入页码偏好。
 - `pgvztool/ingame_pages.py` 定义八个主页面。翻页和切换语言通过 `SwitchSettings.set_panel()` 写入同一份设置。切换语言会重绘当前页面或弹出的列表，保留搜索词和输入草稿，取消待确认操作。
 - 面板复用 `NewLawnButton` 和两个[输入框](keyboard-input.md#修改器输入框)。开关在松手确认后用 `SyncRegistry.set_local_state()` 更新 `cheat`、`placer` 或 `weather`。从游戏状态回填图标和选项不产生第二次写入。出怪种类和布阵码保留在本地，点击动作才会提交。
+- 主面板翻页和复选框沿用[游戏图集](../../game-mechanics/other/rendering.md#面板图标与图集加载)。下拉框将名称与 `▼` 一起居中，截断名称前先预留符号宽度。列表用 `◀`、`▶` 翻页，`⏎` 返回。搜索框旁的方形 `×` 清空搜索词并回到列表第一页。
 - 网页与面板的植物、僵尸、关卡、布阵预设等列表共用 `gui/js/data.js`。保留 `window.PGvZData = ` 赋值前缀，右侧必须为标准 JSON。`catalog()` 首次创建面板时按模组目录读取并缓存，使用 `json.loads()` 解析。macOS 版 IronPython 缺少 `os.readlink`，定位文件时避免调用 `Path.resolve()`。选择器每组最多 15 项。切换资源后清空数值草稿。
 - 两个入口共用 `GuiDispatcher.invoke_action()` 的动作表、参数校验和枚举转换。游戏内调用直接在主线程执行，收到同步结果后调用 `publish_state()`。网页仍先走会话校验。面板读取实时速度用 `SpeedControl.current()`，不会改变网页的推送基准。
 - 游戏内开关与网页共用[修改器设置文件](#修改器设置文件)。
