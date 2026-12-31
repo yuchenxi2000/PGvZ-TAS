@@ -12,6 +12,8 @@
 
 - 在[渲染文档](docs/game-mechanics/other/rendering.md#面板图标与图集加载)中补充原生图标的图集位置、缩放和加载规则，列出两种返回按钮的资源名。
 - 在 [AGENTS.md](AGENTS.md) 中记录 GitHub 正式版的打包、推送、打标签、附件校验和发布流程，补充 Release 标题与说明的写法。
+- 补充[巨型坚果的命中判定](docs/game-mechanics/plants/giant-wallnut.md)，解释屋顶和月夜场景中只有从第一列出发才能撞击僵尸的原因。
+- 新增[待办列表](TODO.md)，在 [AGENTS.md](AGENTS.md) 中约定适配新版游戏时复查等待官方更新的事项。
 
 ## [2.0.1] - 2026-12-27
 

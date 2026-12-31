@@ -13,6 +13,12 @@ The mod has its own version number and supports only the latest game versions de
 - Include an `[unreleased]` link only while that section exists. Use `/compare/<latest-release-tag>...main` so the comparison follows the latest commit pushed to `main`. Use the exact GitHub release tag as the base, for example `/compare/1.18.2...main`.
 - Do not update the mod version for ordinary unreleased changes. When publishing a new version, rename the current `[unreleased]` section to `[<version>] - <date>`, update `MOD_VERSION` in `pgvz/version.py` to the same version, and replace the `[unreleased]` comparison link with the new version's release link. Leave neither an `[unreleased]` section nor its link in the release commit. Recreate both when recording a subsequent change for the next version.
 
+### TODO maintenance
+
+- Track pending work in Chinese in [TODO.md](TODO.md). Keep it in Git and out of release packages. Only implement a TODO item when the user explicitly requests it.
+- When updating the supported game versions in `pgvz/version.py`, review every item under “等待官方更新” against the new game version. Keep unresolved items and note any remaining checks.
+- Remove completed tasks and record the changes in `CHANGELOG.md`. When the game itself resolves an issue, remove the item after verification and update affected mechanics documentation. Do not credit the mod for an upstream fix.
+
 ### Stable GitHub releases
 
 Follow the [v2.0.1 release](https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v2.0.1) as a reference. For a request limited to committing and packaging, stop after step 2. When asked to publish an existing build, verify its commit and ZIP and continue from step 3.
