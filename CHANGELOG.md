@@ -15,6 +15,7 @@
 - 补充[巨型坚果的命中判定](docs/game-mechanics/plants/giant-wallnut.md)，解释屋顶和月夜场景中只有从第一列出发才能撞击僵尸的原因。
 - 新增[待办列表](TODO.md)，在 [AGENTS.md](AGENTS.md) 中约定适配新版游戏时复查等待官方更新的事项。
 - 记录[休闲花园的盆栽类型与容量](docs/game-mechanics/plants/zen-garden-potted-plants.md)，补充巨型坚果盆栽通过稳定性检查后纳入批量获取的计划。
+- 记录[舞者和伴舞僵尸的舞步周期](docs/game-mechanics/zombies/dancer-timing.md)，说明读报僵尸暂停弹窗和局内暂停按钮对舞步计时的影响。
 
 ## [2.0.1] - 2026-12-27
 
