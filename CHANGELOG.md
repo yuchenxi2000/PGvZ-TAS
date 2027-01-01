@@ -8,6 +8,10 @@
 - 下拉框的思源黑体 `▼` 与文字同字号，长名称截断时保留箭头。下拉列表用蓝底 `◀`、`▶` 翻页，只有一页时隐藏翻页按钮。下拉列表和出怪列表用棕底 `⏎` 返回。
 - 加宽列表搜索框，点右侧的红色小按钮 `×` 清除搜索词。
 
+### 修复
+
+- 修复安卓 APK 内置修改器时，入口脚本在外部 `mods/` 目录查找文件，导致游戏内面板和网页服务无法启动的问题。现在从 `cheat-gui.py` 所在目录加载同包文件。
+
 ### 文档
 
 - 在[渲染文档](docs/game-mechanics/other/rendering.md#面板图标与图集加载)中补充原生图标的图集位置、缩放和加载规则，列出两种返回按钮的资源名。
@@ -16,6 +20,7 @@
 - 新增[待办列表](TODO.md)，在 [AGENTS.md](AGENTS.md) 中约定适配新版游戏时复查等待官方更新的事项。
 - 记录[休闲花园的盆栽类型与容量](docs/game-mechanics/plants/zen-garden-potted-plants.md)，补充巨型坚果盆栽通过稳定性检查后纳入批量获取的计划。
 - 记录[舞者和伴舞僵尸的舞步周期](docs/game-mechanics/zombies/dancer-timing.md)，说明读报僵尸暂停弹窗和局内暂停按钮对舞步计时的影响。
+- 说明[安卓内置与外部模组的目录和加载顺序](docs/mod/internals/startup-board-static-initialization.md#安卓模组目录与程序集加载)，补充[血条显示条件](docs/game-mechanics/other/rendering.md#血条显示条件)和验证方法。
 
 ## [2.0.1] - 2026-12-27
 

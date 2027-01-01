@@ -55,6 +55,26 @@ Main.Initialize()
 这个顺序问题。IronPython 服务和顶层模组执行被放在 `base.Initialize()` 之前，才给外部代码
 留下了提前访问游戏类型的窗口。
 
+### 安卓模组目录与程序集加载
+
+按 PGvZ 1.4.5 安卓 APK 的 `Lawn.dll`，`Sexy.Main.IronPythonConfigureWorkDir()` 先调用
+`PvZActivity.ExtractCustoms()`，再把当前工作目录设为应用的外部文件目录。两种入口共享这个工作目录。
+
+| 模组来源 | 游戏扫描的目录 |
+|---|---|
+| 手动安装 | 外部 `Android/data/<包名>/files/mods/`，即当前工作目录下的 `mods/` |
+| APK 的 `assets/cust/mods/` | 内部 `<LocalApplicationData>/cust/mods/`，真机日志中为 `/data/user/0/<包名>/files/cust/mods/` |
+
+`CopyAssetsFolder()` 递归复制整个 `cust`，不按扩展名筛选，网页文件也会复制。
+当 `cust/info.txt` 中的游戏版本和应用最后更新时间匹配时，游戏复用内部副本。
+IronPython 标准库单独放在外部 `files/IronPython/Libs/`。
+
+`PyHub.Initialize()` 先通过 `clr.AddReference` 引用当前执行程序集 `Lawn`，随后扫描内部
+`cust/mods/`，在 `runModules` 为真时再扫描外部 `mods/`。`RunAllModules()` 把枚举到的
+脚本路径写入 `__file__`。顶层入口可以用 `Path.GetDirectoryName(Path.GetFullPath(__file__))`
+定位同包文件。若内置入口按工作目录拼接 `mods/pgvztool/gui_http.py`，就会去外部目录找文件，
+可能在导入游戏模块之前就报 `FileNotFoundError`。程序集已被引用也不代表场地常量已就绪。
+
 ## 为什么旧版修改器更容易触发
 
 1.4.3 版修改器仍以顶层 `cheat.py` 加载，其中直接执行 `from pgvz import *`，随后注册涉及

@@ -26,9 +26,10 @@ class GuiHttpPathTests(unittest.TestCase):
         (self.mods / 'gui-other').mkdir()
         (self.mods / 'gui-other' / 'secret.txt').write_text('PRIVATE OUTSIDE FILE', encoding='utf-8')
 
-    def _startup_modules(self):
+    def _startup_modules(self, *, embedded=False):
         io = types.ModuleType('System.IO')
-        io.Path = types.SimpleNamespace(Combine=os.path.join)
+        io.Path = types.SimpleNamespace(Combine=os.path.join, GetDirectoryName=os.path.dirname,
+                                        GetFullPath=lambda path: os.path.abspath(self.mods / path))
         io.Directory = types.SimpleNamespace(Exists=lambda _: True)
         system = types.ModuleType('System')
         system.IO = io
@@ -52,14 +53,29 @@ class GuiHttpPathTests(unittest.TestCase):
         modules = {'System': system, 'System.IO': io, 'System.Reflection': reflection,
                    'clr': clr, 'LawnMod': types.SimpleNamespace(MonoModUtils=object()), 'gui_startup_probe': probe}
         # 保留 create_server 和 GuiRuntime 构造流程，仅替换实际监听的服务器。
-        source = self.mods / 'mods' / 'pgvztool' / 'gui_http.py'
+        mods_dir = self.mods / ('internal/cust/mods' if embedded else 'mods')
+        source = mods_dir / 'pgvztool' / 'gui_http.py'
         source.parent.mkdir(parents=True)
-        (self.mods / 'mods' / 'pgvz').mkdir()
-        (self.mods / 'mods' / 'pgvz' / 'version.py').write_text("MOD_VERSION = 'test'\n", encoding='utf-8')
-        self.log = self.mods / 'mods' / 'pgvztool-error.log'
+        self.entry = mods_dir / 'cheat-gui.py'
+        self.entry.write_bytes((ROOT / 'cheat-gui.py').read_bytes())
+        (mods_dir / 'pgvz').mkdir()
+        (mods_dir / 'pgvz' / 'version.py').write_text("MOD_VERSION = 'test'\n", encoding='utf-8')
+        self.log = mods_dir / 'pgvztool-error.log'
         source.write_bytes((ROOT / 'pgvztool/gui_http.py').read_bytes()
                            + b'\nfrom gui_startup_probe import bind as _ThreadingServer\n')
         return modules, assembly, server
+
+    def test_embedded_entry_loads_sibling_files_but_uses_external_stdlib(self):
+        modules, _, server = self._startup_modules(embedded=True)
+        with patch.dict(sys.modules, modules), patch.object(sys, 'path', list(sys.path)):
+            with patch.object(threading, 'Thread') as thread:
+                runpy.run_path(str(self.entry))
+                self.assertIn(str(self.mods / 'IronPython' / 'Libs'), sys.path)
+                self.assertIn(str(self.entry.parent), sys.path)
+                thread.call_args.kwargs['target']()
+                server.serve_forever.assert_called_once_with()
+                self.assertEqual(server.runtime.mods_dir, str(self.entry.parent))
+                self.assertEqual(server.runtime.status()['modVersion'], 'test')
 
     def test_entry_defers_debug_port_lookup_and_http_to_one_worker(self):
         filename = ROOT / 'cheat-gui.py'
@@ -71,7 +87,7 @@ class GuiHttpPathTests(unittest.TestCase):
 
         with patch.dict(sys.modules, modules), patch.object(sys, 'path', list(sys.path)):
             with patch.object(threading, 'Thread') as thread, patch('builtins.open', wraps=open) as source:
-                exec(code, {})
+                exec(code, {'__file__': 'mods/cheat-gui.py'})
                 assembly.GetType.assert_not_called()
                 field.GetValue.assert_not_called()
                 source.assert_not_called()
@@ -98,7 +114,7 @@ class GuiHttpPathTests(unittest.TestCase):
 
                 self.assertFalse(self.log.exists())
                 field.GetValue.return_value = None
-                exec(code, {})
+                exec(code, {'__file__': 'mods/cheat-gui.py'})
                 thread.call_args.kwargs['target']()
                 self.assertIsNone(server.runtime.debug_port)
                 status = server.runtime.status()
@@ -112,7 +128,7 @@ class GuiHttpPathTests(unittest.TestCase):
         with patch.dict(sys.modules, modules), patch.object(sys, 'path', list(sys.path)):
             with patch.object(threading, 'Thread') as thread:
                 thread.return_value.start.side_effect = RuntimeError('thread unavailable')
-                runpy.run_path(str(ROOT / 'cheat-gui.py'))
+                runpy.run_path(str(self.entry))
                 self.assertIn('thread unavailable', self.log.read_text(encoding='utf-8'))
                 thread.return_value.start.side_effect = None
                 (self.mods / 'mods' / 'pgvz' / 'version.py').write_text('bad syntax', encoding='utf-8')
@@ -127,7 +143,7 @@ class GuiHttpPathTests(unittest.TestCase):
         probe = modules['gui_startup_probe']
         with patch.dict(sys.modules, modules), patch.object(sys, 'path', list(sys.path)):
             with patch.object(threading, 'Thread') as thread:
-                exec(code, {})
+                exec(code, {'__file__': str(self.entry)})
                 serve = thread.call_args.kwargs['target']
                 with patch.object(probe, 'bind', side_effect=OSError('occupied')) as bind:
                     serve()
@@ -157,7 +173,7 @@ class GuiHttpPathTests(unittest.TestCase):
         modules['pgvztool'] = types.ModuleType('pgvztool')
         with patch.dict(sys.modules, modules), patch.object(sys, 'path', list(sys.path)):
             with patch.object(threading, 'Thread') as thread:
-                runpy.run_path(str(ROOT / 'cheat-gui.py'))
+                runpy.run_path(str(self.entry))
                 thread.call_args.kwargs['target']()
                 thread.call_args.kwargs['target']()
                 status = server.runtime.status()

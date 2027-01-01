@@ -6,7 +6,8 @@ import sys
 import System
 import System.IO
 
-modsDirPath = System.IO.Path.Combine(System.Environment.CurrentDirectory, 'mods')
+# 安卓内置模组在内部 cust/mods，工作目录仍指向外部存储。
+modsDirPath = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(__file__))
 
 
 def _log_error(stage, error):
