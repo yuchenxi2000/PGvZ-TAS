@@ -34,7 +34,7 @@ HTTP 模块加载、版本文件读取和端口监听均在后台进行。模组
 `Sexy.GlobalStaticVars.gSexyAppBase.mLoadingThreadStarted`。
 该标志晚于 `Constants.Load*()`、`GlobalStaticVars.initialize()` 和 `LawnApp.Init()/Start()`。
 观察到它之后才导入 `pgvztool`、加载 `pgvz` 和安装钩子。具体顺序见
-[启动阶段 Board 静态初始化](startup-board-static-initialization.md)。
+[游戏启动与模组加载机制](game-startup-and-mod-loading.md#pgvztool-的延迟加载)。
 
 `/api/status` 返回本次启动的 `instance`、Python 调试端口 `debugPort` 及其读取错误 `debugPortError`、
 加载是否结束的 `ready`、`error`（导入失败的完整调用栈）、

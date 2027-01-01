@@ -20,7 +20,8 @@
 - 新增[待办列表](TODO.md)，在 [AGENTS.md](AGENTS.md) 中约定适配新版游戏时复查等待官方更新的事项。
 - 记录[休闲花园的盆栽类型与容量](docs/game-mechanics/plants/zen-garden-potted-plants.md)，补充巨型坚果盆栽通过稳定性检查后纳入批量获取的计划。
 - 记录[舞者和伴舞僵尸的舞步周期](docs/game-mechanics/zombies/dancer-timing.md)，说明读报僵尸暂停弹窗和局内暂停按钮对舞步计时的影响。
-- 说明[安卓内置与外部模组的目录和加载顺序](docs/mod/internals/startup-board-static-initialization.md#安卓模组目录与程序集加载)，补充[血条显示条件](docs/game-mechanics/other/rendering.md#血条显示条件)和验证方法。
+- 将原 Board 静态初始化专题重整为[游戏启动与模组加载机制](docs/mod/internals/game-startup-and-mod-loading.md)，说明各平台的模组目录、加载顺序和修改器的延迟导入流程，将墓碑关卡越界作为案例。
+- 补充[植物和僵尸的血条显示条件](docs/game-mechanics/other/rendering.md#血条显示条件)。
 
 ## [2.0.1] - 2026-12-27
 
@@ -66,7 +67,7 @@
 ### 文档
 
 - 精简中英文快速开始和发布包说明，加入打开游戏内修改器的步骤图，更新轻松放置与 TAS 截图链接，新增[游戏内分页速查](docs/mod/user-guide/install.md#游戏内分页)。
-- 补充 1.4.5 的[作弊菜单展开与滚动点击逻辑](docs/game-mechanics/other/built-in-cheat-menu.md#悬浮窗与控件事件)、[修改器输入框](docs/mod/internals/keyboard-input.md#修改器输入框)和 [PC 版 Python 脚本与 DLL 的加载顺序](docs/mod/internals/startup-board-static-initialization.md#游戏的实际启动顺序)。
+- 补充 1.4.5 的[作弊菜单展开与滚动点击逻辑](docs/game-mechanics/other/built-in-cheat-menu.md#悬浮窗与控件事件)、[修改器输入框](docs/mod/internals/keyboard-input.md#修改器输入框)和 [PC 版 Python 脚本与 DLL 的加载顺序](docs/mod/internals/game-startup-and-mod-loading.md#脚本与程序集加载)。
 
 ## [1.20.1] - 2026-12-22
 

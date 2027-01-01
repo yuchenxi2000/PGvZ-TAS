@@ -100,14 +100,9 @@ PGvZ 1.4.5 的 `Content/resources.xml` 将 `FONT_HOUSEOFTERROR16` 指向思源�
 
 ### 血条显示条件
 
-PGvZ 1.4.5 安卓版的 `WidgetContainer.DrawAll()` 通过虚方法调用 `Board.Draw()`。
-普通战斗中，Board 创建并挂上 Camera，绘制场地后恢复变换。修改器在同一钩子里重新应用
-Camera 后画血条和产阳光冷却条，恢复变换后画波数信息。卡槽数字另走 `SeedBank.Draw()`。
-
-满血时没有血条。`DrawPlantHpAll()` 按格查询啃食层和投掷层，`DrawPlantHp()` 仅在
-`mPlantHealth < mPlantMaxHealth` 时画条。僵尸的本体、头盔、飞行物或盾牌至少有一项符合
-受损条件才画条。测试时可关闭双方无敌和「只显示精英怪」，观察被啃的坚果和被豌豆击中、
-仍有头的普通僵尸。向日葵的蓝色产阳光冷却条可单独检验同一坐标系的矩形绘制。
+开启血量显示后，满血单位仍不显示血条。`DrawPlantHpAll()` 按格查询啃食层和投掷层，
+`DrawPlantHp()` 仅在 `mPlantHealth < mPlantMaxHealth` 时绘制。僵尸的本体、头盔、
+飞行物或盾牌中，至少有一项受损才会显示血条。
 
 ### 僵尸血条
 

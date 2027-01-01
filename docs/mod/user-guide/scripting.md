@@ -534,7 +534,7 @@ auto_collector.On()
 出现且修改器页眉显示「可操作」后再导入。自行编写自动加载入口时，需像正式入口
 一样等待 `gSexyAppBase.mLoadingThreadStarted`；实际游戏操作仍应在主线程执行。
 
-详见[安装说明](install.md)和[启动时序](../internals/startup-board-static-initialization.md)。
+详见[安装说明](install.md)和[游戏启动与模组加载机制](../internals/game-startup-and-mod-loading.md)。
 
 ### 2. 运行时从修改器加载
 

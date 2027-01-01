@@ -27,7 +27,7 @@
    ```
 
 依赖 `pgvz` 的示例应等游戏初始化完成后导入。顶层 `mods/*.py` 在更早的启动阶段执行，
-直接把示例移到该层可能触发 [Board 静态初始化问题](../docs/mod/internals/startup-board-static-initialization.md)。
+直接把示例移到该层可能触发 [Board 静态初始化问题](../docs/mod/internals/game-startup-and-mod-loading.md#board-静态初始化与墓碑关卡越界)。
 
 ## 脚本功能简介
 
