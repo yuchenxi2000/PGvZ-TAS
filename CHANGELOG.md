@@ -1,6 +1,6 @@
 # 更新日志
 
-## [unreleased]
+## [2.1.1] - 2027-01-02
 
 ### 修复
 
@@ -756,7 +756,7 @@
 - 修复安卓部分区域无法自动收集、移除天尸诅咒不完整，以及过长命令结果挤出网页界面的问题。
 - 进入月夜无尽前检查屋顶无尽存档，避免未经提示直接覆盖。
 
-[unreleased]: https://github.com/yuchenxi2000/PGvZ-TAS/compare/v2.1.0...main
+[2.1.1]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v2.1.1
 [2.1.0]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v2.1.0
 [2.0.1]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v2.0.1
 [2.0.0]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v2.0.0
@@ -769,7 +769,7 @@
 [1.18.5]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.18.5
 [1.18.4]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.18.4
 [1.18.3]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.18.3
-[1.18.2]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.18.2
+[1.18.2]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/1.18.2
 [1.18.1]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.18.1
 [1.18.0]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.18.0
 [1.17.1]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.17.1
