@@ -274,6 +274,8 @@ class Placer(Serializable):
         row_range, _ = self.ConvertRange(row, col)
         for row1 in row_range:
             board.mIceTimer[row1] = 0
+            # 直接清零会跳过 Board.UpdateIce 在倒计时结束时对冰道前缘的重置。
+            board.mIceMinX[row1] = Sexy.Constants.Board_Ice_Start
 
     def SetSeedPacket(self, idx: int, seedtype: Lawn.SeedType, isImitater: bool):
         board = GetBoard()

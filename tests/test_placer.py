@@ -103,6 +103,30 @@ class PlacerTests(unittest.TestCase):
         self.load_functions('overlay.py', '_is_battle_ui_scene', '_layout_combat_tool_row',
                             'GetCombatToolRects', 'IsNativeBattleButtonAt', 'DrawEasyPlaceUI')
 
+    def test_remove_ice_does_not_revive_old_trail_when_next_zamboni_arrives(self):
+        board = self.board
+        self.namespace['Sexy'].Constants.Board_Ice_Start = 800
+        board.mIceMinX = [800, 250, 400, 800, 800]
+        board.mIceTimer = [0, 2000, 1500, 0, 0]
+
+        self.placer.RemoveIceOnBoard(1, -1)
+        self.assertEqual(board.mIceTimer, [0, 0, 1500, 0, 0])
+        # UpdateZamboni only moves the trail's left edge further left.
+        board.mIceMinX[1] = min(board.mIceMinX[1], 730)
+        board.mIceTimer[1] = 3000
+        self.assertEqual(board.mIceMinX, [800, 730, 400, 800, 800])
+
+    def test_remove_all_ice_resets_even_inactive_rows_to_layout_start(self):
+        board = self.board
+        board.StageHas6Rows = lambda: True
+        self.namespace['Sexy'].Constants.Board_Ice_Start = 1000
+        board.mIceMinX = [200] * 6
+        board.mIceTimer = [0, 100, 200, 300, 400, 500]
+
+        self.placer.RemoveIceOnBoard(-1, -1)
+        self.assertEqual(board.mIceTimer, [0] * 6)
+        self.assertEqual(board.mIceMinX, [1000] * 6)
+
     def bowling_board(self, phase):
         self.load_functions('zombie_waves.py', 'is_bowling_intro')
         self.lawn.GameConstants = NS(ZOMBIE_WAVE_CUTSCENE=-2)

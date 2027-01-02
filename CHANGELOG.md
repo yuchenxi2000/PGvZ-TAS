@@ -1,5 +1,11 @@
 # 更新日志
 
+## [unreleased]
+
+### 修复
+
+- 修复点击「移除冰道」后，下一辆雪橇车僵尸在同一行铺冰时[旧冰道重新出现](docs/game-mechanics/zombies/ice-trail.md)的问题。
+
 ## [2.1.0] - 2027-01-02
 
 **升级提醒**　PGvZ 2.0.2 调整了游戏内部实现，旧版修改器的许多功能在该版本中无法使用。建议游玩 PGvZ 2.0.2 的玩家将修改器更新至 2.1.0。
@@ -749,6 +755,7 @@
 - 修复安卓部分区域无法自动收集、移除天尸诅咒不完整，以及过长命令结果挤出网页界面的问题。
 - 进入月夜无尽前检查屋顶无尽存档，避免未经提示直接覆盖。
 
+[unreleased]: https://github.com/yuchenxi2000/PGvZ-TAS/compare/v2.1.0...main
 [2.1.0]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v2.1.0
 [2.0.1]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v2.0.1
 [2.0.0]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v2.0.0
