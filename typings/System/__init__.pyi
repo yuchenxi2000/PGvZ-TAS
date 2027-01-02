@@ -1,4 +1,5 @@
 import typing, clr, abc
+from System.Reflection import Assembly as _Assembly
 from System.Collections import IDictionary, IList, IStructuralEquatable, IStructuralComparable, IEnumerator, IComparer, IEqualityComparer
 from System.Reflection import MethodBase, MethodInfo, BindingFlags, Binder, Assembly, AssemblyName, MemberInfo, ParameterInfo, Module, IReflect, MemberFilter, TypeAttributes, CustomAttributeData, GenericParameterAttributes, MemberTypes, ConstructorInfo, TypeFilter, InterfaceMapping, ParameterModifier, CallingConventions, EventInfo, FieldInfo, PropertyInfo
 from System.Runtime.Remoting import ObjectHandle
@@ -13441,7 +13442,7 @@ class Type(MemberInfo, IReflect):
     FilterNameIgnoreCase : MemberFilter
     Missing : typing.Any
     @property
-    def Assembly(self) -> Assembly: ...
+    def Assembly(self) -> _Assembly: ...
     @property
     def AssemblyQualifiedName(self) -> str: ...
     @property

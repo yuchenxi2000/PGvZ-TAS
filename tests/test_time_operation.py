@@ -16,6 +16,7 @@ class FakeGameMode:
     ChallengeZombiquarium = 4
     CornRoulette = 5
     CornRouletteEndless = 6
+    ChallengeWallnutBowling3 = 153
 
 
 class FakeApp:
@@ -145,6 +146,32 @@ class WaveClockTests(unittest.TestCase):
             self.time_operation.wave_clock.GetThresholdRefreshPoint(board, 30),
             921,
         )
+
+    def test_bowling_final_wave_waits_one_extra_tick_only_for_boss_intro(self):
+        self.context['app'].mGameMode = FakeGameMode.ChallengeWallnutBowling3
+        clock = self.time_operation.wave_clock
+        board = self.context['board']
+        board.mNumWaves = 30
+        for wave, boss, extra in ((20, None, 0), (30, object(), 0), (30, None, 1)):
+            with self.subTest(wave=wave, extra=extra):
+                board.GetBossZombie = lambda: boss
+                board.mCurrentWave = wave - 1
+                board.mHugeWaveCountDown = 0
+                snapshot = clock.Snapshot(board)
+                board.mMainCounter += 1
+                board.mHugeWaveCountDown = 2
+                clock.ObserveUpdate(board, snapshot)
+                expected = board.mMainCounter + 2 + extra
+                self.assertEqual(clock.GetThresholdRefreshPoint(board, wave), expected)
+                for tick in range(2 + extra):
+                    snapshot = clock.Snapshot(board)
+                    board.mMainCounter += 1
+                    board.mHugeWaveCountDown = max(0, board.mHugeWaveCountDown - 1)
+                    if tick == 1 + extra:
+                        board.mCurrentWave += 1
+                    clock.ObserveUpdate(board, snapshot)
+                self.assertEqual(clock.GetThresholdRefreshPoint(board, wave), expected)
+                self.assertEqual(clock.GetRefreshPoint(board, wave), expected)
 
     def test_spawn_transition_records_exact_refresh_point(self):
         board = self.context['board']

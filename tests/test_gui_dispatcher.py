@@ -48,7 +48,7 @@ class GuiDispatcherTests(unittest.TestCase):
             'GameScenes': {'Menu': 0, 'LevelIntro': 1, 'Playing': 2, 'ZombiesWon': 3},
             'GameMode': {'Adventure': 0, 'Intro': 1, 'Upsell': 2, 'ChallengeIce': 3,
                          'ChallengeZenGarden': 4, 'TreeOfWisdom': 5, 'ChallengeZombiquarium': 6,
-                         'ChallengeLastStand': 7},
+                         'ChallengeLastStand': 7, 'ChallengeWallnutBowling3': 153},
             'ScaryPotType': {'None': 0, 'Sun': 1, 'Seed': 2, 'Zombie': 3},
             'BackgroundType': {'Num1Day': 0, 'Num6Boss': 5},
             'GridSquareType': {'None': 0, 'Grass': 1, 'Dirt': 2, 'Pool': 3, 'HighGround': 4, 'Shallow': 5},
@@ -56,7 +56,7 @@ class GuiDispatcherTests(unittest.TestCase):
         }.items():
             setattr(self.lawn, name, enum.Enum(name, members))
         self.lawn.ZombieType = enum.IntEnum('ZombieType', {
-            'Invalid': -1, 'Normal': 0, 'Flag': 1, 'Football': 2, 'ZombieTypesCount': 3,
+            'Invalid': -1, 'Normal': 0, 'Flag': 1, 'Football': 2, 'Boss': 3, 'ZombieTypesCount': 4,
         })
         self.lawn.ZombieType.__str__ = lambda member: member.name
         self.app.mGameScene = self.lawn.GameScenes.Menu
@@ -220,10 +220,10 @@ class GuiDispatcherTests(unittest.TestCase):
         self.assertEqual(self.board.mSunMoney, 9990)
         self.assertTrue(self.results()[0]['ok'])
 
-    def wave_board(self):
+    def wave_board(self, mode='Adventure'):
         app, board, zombie = self.app, self.board, self.lawn.ZombieType
         app.mGameScene = self.lawn.GameScenes.LevelIntro
-        app.mGameMode = self.lawn.GameMode.Adventure
+        app.mGameMode = getattr(self.lawn.GameMode, mode)
         app.mCreativeLevel = None
         for name in ('IsWhackAZombieLevel', 'IsFinalBossLevel', 'IsIZombieLevel',
                      'IsSquirrelLevel', 'IsScaryPotterLevel', 'IsCornRouletteLevel'):
@@ -232,7 +232,7 @@ class GuiDispatcherTests(unittest.TestCase):
         board.mNumWaves = 100
         board.mCurrentWave = 0
         board.IsFlagWave = lambda wave: wave in (3, 7)
-        board.mZombieAllowed = [True, False, True]
+        board.mZombieAllowed = [True, False, True, False]
         board.mZombiesInWave = WaveArray.fromkeys(((i, j) for i in range(100) for j in range(50)), zombie.Invalid)
         board.mZombiesInWave[0, 0] = board.mZombiesInWave[0, 1] = zombie.Normal
         board.mZombiesInWave[0, 2] = zombie.Invalid
@@ -271,6 +271,19 @@ class GuiDispatcherTests(unittest.TestCase):
         self.assertEqual(table['rows'][-1], [0, 50, 0])
         self.assertEqual(self.calls, [])
 
+    def test_bowling_boss_is_counted_once_outside_the_final_wave_array(self):
+        args = self.wave_board('ChallengeWallnutBowling3')
+        self.board.mNumWaves = 30
+        self.board.mZombiesInWave[29, 0] = self.lawn.ZombieType.Football
+        for action in ('getZombieWaves', 'refillZombieWaves'):
+            self.dispatch(action, args)
+            self.run_tasks()
+            table = self.results()[0]['value']['state']['waves']['table']
+            self.assertEqual(table['types'], ['Normal', 'Football', 'Boss'])
+            self.assertEqual(table['rows'][-1], [0, 1, 1])
+            self.assertEqual(sum(row[-1] for row in table['rows']), 1)
+            self.assertEqual(self.board.mZombiesInWave[29, 1], self.lawn.ZombieType.Invalid)
+
     def test_wave_refill_keeps_pool_and_returns_new_counts_including_fixed_rows(self):
         args = self.wave_board()
         class FixedRows(dict):
@@ -287,7 +300,7 @@ class GuiDispatcherTests(unittest.TestCase):
         self.assertEqual(table['rows'][0], [1, 1, 1])
         self.assertEqual(self.calls, ['pick', 'preview'])
         self.assertFalse(self.board.mCutScene.mPlacedZombies)
-        self.assertEqual(self.board.mZombieAllowed, [True, False, True])
+        self.assertEqual(self.board.mZombieAllowed, [True, False, True, False])
 
     def test_wave_refill_only_replaces_waves_after_the_current_wave_at_execution(self):
         args = self.wave_board()

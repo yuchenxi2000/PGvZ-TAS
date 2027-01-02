@@ -149,6 +149,19 @@ return;
 计算刷出时刻。旗帜波不能只硬编码为第 10、20 波，也不需要在框架中复制 750；应读取
 游戏实际启动的大波倒计时。
 
+### 坚果保龄球：地狱
+
+PGvZ 2.0.2 的 `ChallengeWallnutBowling3` 共 30 波。末波大波倒计时归零时，如果场上没有僵王，
+`Board.SpawnZombieWave()` 先调用 `Challenge.StartBowlingBossIntro()`，已刷出的波数仍为 29。
+
+1. `BowlingBossFadeOut` 持续 100 次入场更新，随后 `PlayBossEnter()` 单独添加一只僵王。
+2. `BowlingBossEnter` 播放入场动画，`BowlingBossReady` 播放开战提示。两阶段每帧都会读取
+   `GetBossZombie().mBodyReanimID`，中途移除僵王会导致空引用。
+3. 提示结束时恢复 `Normal`，将主倒计时设为 1。下一个战斗逻辑帧才读取末波出怪数组并把波数推进到 30。
+
+入场时 `Board.Update()` 跳过 `UpdateGame()`，`mMainCounter` 暂停。因此预判末波时只需额外计入
+恢复后的一个逻辑帧。若大波倒计时归零时场上已有僵王，游戏跳过入场，沿用普通旗帜波的刷新公式。
+
 ## 7. 关闭或接管标准刷新的模式
 
 `Challenge.UpdateZombieSpawning()` 可以阻止 `Board.UpdateZombieSpawning()` 继续执行

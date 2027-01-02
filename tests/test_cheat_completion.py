@@ -28,7 +28,7 @@ class FakeCutScene:
 class FakeBoard:
     def __init__(self, app, stage):
         self.app = app
-        self.mChallenge = types.SimpleNamespace(mSurvivalStage=stage)
+        self.mChallenge = types.SimpleNamespace(mSurvivalStage=stage, mChallengeState='Normal')
         self.mNumWaves = self.GetNumWavesPerSurvivalStage()
         self.mCurrentWave = 0
         self.mBoardFadeOutCounter = -1
@@ -94,7 +94,7 @@ class FakeApp:
         self.tasks = []
 
     def IsSurvivalMode(self):
-        return self.mode != 'izombie' and not self.IsCornRouletteLevel()
+        return self.mode not in ('izombie', 'bowling3') and not self.IsCornRouletteLevel()
 
     def IsCornRouletteLevel(self):
         return self.mode in ('roulette', 'roulette_endless')
@@ -136,7 +136,9 @@ def load_actions(app):
         'Lawn': types.SimpleNamespace(LawnApp=FakeApp, Board=FakeBoard,
                                      GameMode=types.SimpleNamespace(CornRoulette='roulette'),
                                      GameScenes=types.SimpleNamespace(LevelIntro='LevelIntro', Playing='Playing'),
-                                     ChallengeState=types.SimpleNamespace(Normal='Normal'),
+                                     ChallengeState=types.SimpleNamespace(
+                                         Normal='Normal', BowlingBossFadeOut='fade',
+                                         BowlingBossEnter='enter', BowlingBossReady='ready'),
                                      GridItemType=types.SimpleNamespace(Gravestone='grave'),
                                      Creative=types.SimpleNamespace(CSSurvivalLevel=object)),
         'GetLawnApp': lambda: app,
@@ -148,7 +150,10 @@ def load_actions(app):
     cls = next(node for node in source.body if isinstance(node, ast.ClassDef) and node.name == 'CheatActions')
     cls.body = [node for node in cls.body if isinstance(node, ast.FunctionDef)
                 and node.name in ('__init__', '_WinLevel', '_WinCornRoulette', 'WinLevel', 'NextStage')]
-    exec(compile(ast.Module(body=[cls], type_ignores=[]), 'cheat-actions', 'exec'), namespace)
+    waves = ast.parse((ROOT / 'pgvztool/zombie_waves.py').read_text(encoding='utf-8'))
+    intro = [node for node in waves.body if isinstance(node, ast.FunctionDef)
+             and node.name in ('is_bowling_intro', 'end_bowling_intro')]
+    exec(compile(ast.Module(body=intro + [cls], type_ignores=[]), 'cheat-actions', 'exec'), namespace)
     return namespace['CheatActions'](types.SimpleNamespace(wontLose=False))
 
 
@@ -157,6 +162,29 @@ class CheatCompletionTests(unittest.TestCase):
         cheat = load_actions(app)
         getattr(cheat, action)()
         self.assertEqual(app.record, 0, 'Save records through the native completion flow')
+
+    def test_finish_bowling_exits_intro_before_removing_boss(self):
+        for action in ('WinLevel', 'NextStage'):
+            for state in ('fade', 'enter', 'ready'):
+                with self.subTest(action=action, state=state):
+                    app = FakeApp('bowling3')
+                    challenge = app.mBoard.mChallenge
+                    challenge.mChallengeState = state
+                    animation = Mock() if state == 'ready' else None
+                    challenge.mReanimChallenge = animation
+                    if state != 'fade':
+                        boss = Mock()
+                        boss.DieNoLoot.side_effect = lambda _: self.assertEqual(challenge.mChallengeState, 'Normal')
+                        app.zombies.append(boss)
+                    self.run_action(app, action)
+                    self.assertEqual(challenge.mChallengeState, 'Normal')
+                    self.assertEqual(challenge.mChallengeStateCounter, 0)
+                    self.assertIsNone(challenge.mReanimChallenge)
+                    if animation:
+                        animation.ReanimationDie.assert_called_once_with()
+                    if state != 'fade':
+                        boss.DieNoLoot.assert_called_once_with(False)
+                    self.assertEqual(app.mBoard.mBoardFadeOutCounter, 600)
 
     def test_win_records_full_trophy_score_from_battle_and_chooser(self):
         for mode, score, waves in (('normal', 5, 10), ('hard', 10, 20), ('hell', 12, 30)):

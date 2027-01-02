@@ -148,6 +148,15 @@ SeedPacket.MouseDown / Coin.MouseDown
 普通植物的落点和花园移动逻辑。修复位于通用僵尸卡识别函数，因此也消除了其他光标或空卡槽
 把 `None` 误分流到僵尸绘制、预览、费用和放置路径的可能性。
 
+### 3.2 我是僵尸中的手套
+
+PGvZ 2.0.2 实测，在「我是僵尸」系列关卡用手套拿起植物后原地放下，会在原地生成一只普通僵尸，植物没有移动。
+
+`Board.MouseUpWithPlant()` 在处理手套移栽前先判断 `IsIZombieLevel()`。只要属于这类关卡，就把放下操作交给
+`Challenge.IZombieMouseDownWithZombie()` 并返回。落点允许放置时，普通植物类型在
+`IZombieSeedTypeToZombieType()` 中走默认分支，返回 `ZombieType.Normal`。因此换一个合法落点也会在那里放出普通僵尸。
+这类关卡很少需要移栽植物，修改器保留原版行为。
+
 ## 4. 修改器和 TAS 框架调用审计
 
 ### 4.1 可使用原生僵尸卡流程的入口
@@ -188,7 +197,7 @@ Python 端构造组合枚举；不要把所有组合硬编码成不存在的 `Se
 
 ## 5. 原生费用表的不完整支持
 
-1.4.3 的 `Plant.GetCost` 对两种 flag 卡只覆盖旧式我是僵尸卡对应的 15 种僵尸：
+用 2.0.2 的 Windows 版程序集离线调用 `Plant.GetCost`，分别对两种 flag 遍历编号 0–39。在没有创意关卡费用覆盖、未开启免费种植时，两组都只有旧式我是僵尸卡对应的 15 种能返回费用。
 
 ```text
 Normal, TrafficCone, Polevaulter, Pail, Ladder,
@@ -218,7 +227,15 @@ PGvZ 1.4.3 的实测使用了旗子僵尸卡（JSON 编号 `20001`）和魅惑�
 
 这只是费用问题的规避方式，不代表所有特殊僵尸都完整支持卡片放置。
 
+### 经典布局中的卡面偏移
+
+2.0.2 实测经典布局中魅惑僵尸的图像在卡片内偏右下。这里涉及 `SeedPacket.DrawClassicSeedPacket()` 的卡面参数，与在场地上放置僵尸的坐标无关。
+
+以普通僵尸为例，旧式 `SeedType.ZombieNormal` 的缩放为 0.35，初始偏移为 `(-3, -7)`。带 `ZombieCardFlag` 或 `MindControlledCardFlag` 的编码没有匹配这个分支，沿用默认缩放 0.5 和偏移 `(5, 8)`。之后两者都给纵向偏移加 1，`DrawClassicSeed()` 又在两个方向各加 20 乘以缩放值。按单位画布缩放计算，传给 `Plant.DrawSeedType()` 的相对坐标分别是 `(4, 1)` 和 `(15, 19)`，图像大小也不同。其他旧式僵尸卡有各自的参数，不能用同一组偏移量对齐全部类型。
+
 ## 6. 特殊僵尸仍需实机验证
+
+2.0.2 的 `Zombie.PlacementPreview()` 会按高地修正预览高度，镜像绘制时仍将绘制原点右移 90 像素。`Challenge.IZombiePlaceZombie()` 对非飞贼僵尸统一设置 `mPosX = GridToPixelX(col, row) - 30`，之后的 `StartMindControlled()` 不调整该坐标。魅惑后 `GetZombieRect()` 会按对象宽度翻转碰撞框。
 
 `Challenge.IZombiePlaceZombie` 对所有类型统一调用 `Board.AddZombieInRow`，只对
 `ZombieType.Bungee` 单独设置目标列和坐标。相比 `placer._ZombieOnBoard`，它没有为雪橇车僵尸小队的

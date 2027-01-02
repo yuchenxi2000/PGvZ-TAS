@@ -483,6 +483,8 @@ _translate_level_name = clr.GetClrType(Lawn.Board).Assembly.GetType(
     'Sexy.TodLib.TodStringFile'
 ).GetMethod('TodStringTranslate')
 
+MOBILE_WAVE_INFO_HEIGHT = 66
+
 
 def _desktop_wave_info_position(board, g, meter_width, text_width):
     constants = Sexy.Constants
@@ -515,33 +517,42 @@ def DrawWaveInfo(board: Lawn.Board, g: Sexy.Graphics):
     if not board.HasProgressMeter():
         return
     constants = Sexy.Constants
-    meter = Sexy.AtlasResources.IMAGE_FLAGMETER
     font = Sexy.Resources.FONT_DWARVENTODCRAFT12
     wave_text = f'Wave: {board.mCurrentWave}/{board.mNumWaves}'
     countdown = str(board.mZombieCountDown) if board.mZombieCountDown > 0 else '--'
     huge_countdown = str(board.mHugeWaveCountDown) if board.mHugeWaveCountDown > 0 else '--'
     countdown_text = f'CD: {countdown}'
     huge_text = f'Huge: {huge_countdown}'
-    lines = (wave_text, f'{countdown_text} | {huge_text}')
-    line_gap = 16
-    scale = 1.0
     if board.mApp.mPlayerInfo.mClassicSeedChooser:
+        meter = Sexy.AtlasResources.IMAGE_FLAGMETER
+        lines = (wave_text, f'{countdown_text} | {huge_text}')
+        line_gap = 16
+        justify = Sexy.TodLib.DrawStringJustification.Center
         text_width = max(font.StringWidth(line) for line in lines)
         x, y, available_width, use_left = _desktop_wave_info_position(board, g, meter.GetCelWidth(), text_width)
-        if available_width <= 0:
-            return
         if use_left:
             lines = (wave_text, countdown_text, huge_text)
             line_gap = 14
             text_width = max(font.StringWidth(line) for line in lines)
-        scale = min(1.0, available_width / text_width)
     else:
-        x = constants.UIProgressMeterPosition.X - constants.Board_Offset_AspectRatio_Correction + meter.GetCelWidth() // 2
-        y = constants.UIProgressMeterPosition.Y + meter.GetCelHeight()
+        # 关卡名右侧的空白区。波数至少按两位测宽，避免短关卡切换大波倒计时时字号跳变。
+        lines = (wave_text, countdown_text, huge_text)
+        line_gap = 20
+        justify = Sexy.TodLib.DrawStringJustification.Right
+        offset = constants.Board_Offset_AspectRatio_Correction
+        x = board.mWidth - offset - 10
+        y = board.mHeight - MOBILE_WAVE_INFO_HEIGHT
+        level_right = constants.UILevelPosition.X - offset
+        available_width = x - level_right - 8
+        max_wave = f'Wave: {board.mNumWaves:02d}/{board.mNumWaves:02d}'
+        text_width = max(font.StringWidth(line) for line in (max_wave, countdown_text, huge_text))
+
+    if available_width <= 0:
+        return
+    scale = min(1.0, available_width / text_width)
 
     g.SetColorizeImages(True)
     color = Sexy.SexyColor(255, 255, 255)
-    justify = Sexy.TodLib.DrawStringJustification.Center
     for line in lines:
         Sexy.TodLib.TodCommon.TodDrawString(g, line, x, y, font, color, justify, scale)
         y += line_gap
@@ -581,6 +592,8 @@ def DrawTasUI(board: Lawn.Board, g: Sexy.Graphics):
     if board.mApp.mPlayerInfo.mClassicSeedChooser:
         meter_height = Sexy.AtlasResources.IMAGE_FLAGMETER.GetCelHeight()
         bottom = min(bottom, Sexy.Constants.BOARD_HEIGHT - meter_height)
+    elif cheat_option.showWaveInfo and board.HasProgressMeter():
+        bottom -= MOBILE_WAVE_INFO_HEIGHT
     time_y = bottom - 30
     gap = 2
     button_height = buttons[0].mHeight

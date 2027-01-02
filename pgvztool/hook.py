@@ -11,7 +11,7 @@ from System.Runtime.CompilerServices import ConditionalWeakTable
 import clr
 import MonoMod.Cil
 from Mono.Cecil import GenericInstanceMethod
-from Mono.Cecil.Cil import OpCodes, VariableDefinition
+from Mono.Cecil.Cil import OpCodes
 from MonoMod.RuntimeDetour import ILHook
 from System.Reflection import BindingFlags
 from pgvz import *
@@ -418,6 +418,7 @@ def Board__UpdateZombieSpawning(orig, board: Lawn.Board):
     if not cheat_option.stopSpawning:
         orig(board)
 
+
 # 僵尸无敌
 _squash_head_finishing_attack = None
 
@@ -468,8 +469,15 @@ def Zombie__TakeShieldDamage(orig, zombie: Lawn.Zombie, theDamage: int, theDamag
 
 @LawnMod.MonoModUtils.HookTo(Lawn.Zombie.ApplyBurn)
 def Zombie__ApplyBurn(orig, zombie: Lawn.Zombie):
-    if not cheat_option.zombieNoDie:
-        orig(zombie)
+    if cheat_option.zombieNoDie:
+        return
+    # 这三个阶段的 GetDrawPos 要读动画进度。趁 DieNoLoot 尚未移除动画，
+    # 让掉落物和通关奖励能复用本帧的判定框。
+    if (zombie.mZombiePhase in (Lawn.ZombiePhase.DolphinIntoPool, Lawn.ZombiePhase.DolphinInJump,
+                                Lawn.ZombiePhase.SnorkelIntoPool)
+            and not zombie.mDead and zombie.mBodyReanimID is not None):
+        zombie.GetZombieRect()
+    orig(zombie)
 
 
 @LawnMod.MonoModUtils.HookTo(Lawn.Zombie.UpdateZombiePosition)
@@ -887,38 +895,113 @@ def _install_invincibility_hooks():
 _invincibility_hooks = _install_invincibility_hooks()
 
 
+def _bowling_row_y(first_y: int, plant: Lawn.Plant):
+    if plant.mSeedType != Lawn.SeedType.GiantWallnut or not plant.IsInPlay():
+        return first_y
+
+    # mPlantCol 是种植列，滚动后用本帧 mX 在相邻两列的地面高度间插值。
+    board = plant.mBoard
+    row, x = plant.mRow, plant.mX
+    col = board.PixelToGridXKeepOnBoard(x, plant.mY)
+    y = board.GridToPixelY(col, row)
+    if col < Sexy.Constants.GRIDSIZEX - 1:
+        delta = board.GridToPixelY(col + 1, row) - y
+        if delta:
+            width = Sexy.Constants.New.Board_GridCellSizeX
+            offset = max(0, x - board.GridToPixelX(col, row))
+            y += (delta * offset + width // 2) // width
+    plant.mY = y
+    return y
+
+
+def _adjust_bowling_height(il):
+    # UpdateBowling 刚更新完 mX，接着用第一列高度减 mY 判断是否到达目标行。
+    # 同时更新巨型坚果的位置和比较基准，普通保龄球仍按原版判定换行。
+    height_call, = [ins for ins in il.Body.Instructions
+                    if ins.OpCode in (OpCodes.Call, OpCodes.Callvirt)
+                    and ins.Operand.DeclaringType.FullName == 'Lawn.Board'
+                    and ins.Operand.Name == 'GridToPixelY']
+    cursor = MonoMod.Cil.ILCursor(il)
+    cursor.Goto(height_call, MonoMod.Cil.MoveType.After)
+    cursor.Emit(OpCodes.Ldarg_0)
+    height_type = System.Func[System.Int32, Lawn.Plant, System.Int32]
+    cursor.EmitDelegate[height_type](height_type(_bowling_row_y))
+
+
+_bowling_height_hook = ILHook(clr.GetClrType(Lawn.Plant).GetMethod('UpdateBowling'),
+                              MonoMod.Cil.ILContext.Manipulator(_adjust_bowling_height))
+
+
+def _install_bowling_shadow_hook():
+    scene = clr.GetClrType(Lawn.Board).Assembly.GetType('Lawn.BoardScene', True)
+    private = BindingFlags.Instance | BindingFlags.NonPublic
+    layout = scene.GetField('layout', private)
+
+    def adjust_drop(il):
+        # PlacePlant 已按本帧位置计算投影接触点 (x, y)，但 SourceDrop 在屋顶只看种植列。
+        drop, = [ins for ins in il.Body.Instructions if ins.OpCode == OpCodes.Call
+                 and ins.Operand.DeclaringType.FullName == 'Lawn.BoardLayout' and ins.Operand.Name == 'SourceDrop']
+        vector, = [ins for ins in il.Body.Instructions if ins.OpCode == OpCodes.Newobj
+                   and ins.Operand.DeclaringType.FullName == 'Microsoft.Xna.Framework.Vector2']
+        center_x = vector.Previous.Previous
+        if (center_x.OpCode not in (OpCodes.Ldloc, OpCodes.Ldloc_S)
+                or center_x.Operand.VariableType.FullName != 'System.Single'):
+            raise ValueError('Unexpected plant contact coordinates in BoardScene.PlacePlant')
+
+        # 在写入投影几何之前复用原生 RoofDrop(x)，避免为每株植物逐帧调用 Python。
+        cursor = MonoMod.Cil.ILCursor(il)
+        cursor.Goto(drop, MonoMod.Cil.MoveType.After)
+        keep = cursor.DefineLabel()
+        cursor.Emit(OpCodes.Ldarg_1)
+        cursor.Emit(OpCodes.Ldfld, clr.GetClrType(Lawn.Plant).GetField('mSeedType'))
+        cursor.Emit(OpCodes.Ldc_I4, System.Int32(int(Lawn.SeedType.GiantWallnut)))
+        cursor.Emit(OpCodes.Bne_Un, keep)
+        cursor.Emit(OpCodes.Ldarg_0)
+        cursor.Emit(OpCodes.Ldflda, layout)
+        cursor.Emit(OpCodes.Ldfld, layout.FieldType.GetField('HasRoof'))
+        cursor.Emit(OpCodes.Brfalse, keep)
+        cursor.Emit(OpCodes.Pop)
+        cursor.Emit(OpCodes.Ldarg_0)
+        cursor.Emit(OpCodes.Ldflda, layout)
+        cursor.Emit(OpCodes.Ldloc, center_x.Operand)
+        cursor.Emit(OpCodes.Call, layout.FieldType.GetMethod('RoofDrop'))
+        cursor.MarkLabel(keep)
+
+    return ILHook(scene.GetMethod('PlacePlant', private), MonoMod.Cil.ILContext.Manipulator(adjust_drop))
+
+
+_bowling_shadow_hook = _install_bowling_shadow_hook()
+
+
 def _install_invisible_zombie_hooks():
     flag_type = System.Func[System.Boolean]
     should_reveal = flag_type(lambda: cheat_option.visibleGhoul)
 
-    def invisible_component_calls(il):
-        return [ins for ins in il.Body.Instructions
-                if ins.OpCode in (OpCodes.Call, OpCodes.Callvirt)
-                and isinstance(ins.Operand, GenericInstanceMethod)
-                and ins.Operand.DeclaringType.FullName == 'Lawn.Creative.CreativeLevel'
-                and ins.Operand.Name == 'GetComponent'
-                and ins.Operand.GenericArguments[0].FullName == 'Lawn.Creative.CSInvisibleZombie']
-
-    def reveal_when_hidden(cursor, component_call, revealed=None):
-        # 「隐形战争」走分支，创意隐形关顺序执行，汇合后才检查 UI 僵尸。
-        visible_branch = component_call.Next
-        if visible_branch.OpCode not in (OpCodes.Brfalse, OpCodes.Brfalse_S):
-            raise ValueError('Unexpected visibility branch in Zombie.{}'.format(cursor.Method.Name))
-        cursor.Goto(visible_branch.Next, MonoMod.Cil.MoveType.AfterLabel)
-        cursor.EmitDelegate[flag_type](should_reveal)
-        if revealed is not None:
-            cursor.Emit(OpCodes.Dup)
-            cursor.Emit(OpCodes.Stloc, revealed)
-        cursor.Emit(OpCodes.Brtrue, visible_branch.Operand)
-
     def reveal_body(il):
-        body_component, butter_component = invisible_component_calls(il)
-        revealed = VariableDefinition(il.Method.Module.TypeSystem.Boolean)
-        il.Body.Variables.Add(revealed)
+        # 本体、普通阴影和高级画面投影共用 BodyVisible。仅在原版
+        # 判定为隐形时才调用 Python，避免每帧为所有僵尸反复跨语言调用。
         cursor = MonoMod.Cil.ILCursor(il)
-        reveal_when_hidden(cursor, body_component, revealed)
+        for ins in list(il.Body.Instructions):
+            if ins.OpCode != OpCodes.Ret or ins.Previous.OpCode == OpCodes.Ldc_I4_1:
+                continue
+            cursor.Goto(ins, MonoMod.Cil.MoveType.AfterLabel)
+            visible = cursor.DefineLabel()
+            cursor.Emit(OpCodes.Dup)
+            cursor.Emit(OpCodes.Brtrue, visible)
+            cursor.Emit(OpCodes.Pop)
+            cursor.EmitDelegate[flag_type](should_reveal)
+            cursor.MarkLabel(visible)
 
-        # 保留植物僵尸的黄油贴图。显形后其余僵尸仅在没有黄油轨道时单独画贴图。
+    def reveal_butter(il):
+        # Draw 仍单独检查隐形关卡。保留植物僵尸的黄油贴图，其他僵尸
+        # 显形后仅在没有黄油轨道时画独立贴图。
+        cursor = MonoMod.Cil.ILCursor(il)
+        butter_component = next(ins for ins in il.Body.Instructions
+                                if ins.OpCode in (OpCodes.Call, OpCodes.Callvirt)
+                                and isinstance(ins.Operand, GenericInstanceMethod)
+                                and ins.Operand.DeclaringType.FullName == 'Lawn.Creative.CreativeLevel'
+                                and ins.Operand.Name == 'GetComponent'
+                                and ins.Operand.GenericArguments[0].FullName == 'Lawn.Creative.CSInvisibleZombie')
         before_butter_component = list(il.Body.Instructions)[:il.IndexOf(butter_component)]
         zombotany_call = next(ins for ins in reversed(before_butter_component)
                               if ins.OpCode == OpCodes.Call and ins.Operand.Name == 'IsZombotany'
@@ -929,18 +1012,15 @@ def _install_invisible_zombie_hooks():
         cursor.Goto(butter_branch.Next)
         check_butter_track = cursor.MarkLabel()
         cursor.Goto(zombotany_call.Next.Next)
-        cursor.Emit(OpCodes.Ldloc, revealed)
+        cursor.EmitDelegate[flag_type](should_reveal)
         cursor.Emit(OpCodes.Brtrue, check_butter_track)
 
-    def reveal_shadow(il):
-        component_call, = invisible_component_calls(il)
-        reveal_when_hidden(MonoMod.Cil.ILCursor(il), component_call)
-
     zombie = clr.GetClrType(Lawn.Zombie)
+    body_visible = zombie.GetProperty('BodyVisible', BindingFlags.Instance | BindingFlags.NonPublic)
     hooks = []
     try:
-        for name, edit in (('Draw', reveal_body), ('HasShadow', reveal_shadow)):
-            hooks.append(ILHook(zombie.GetMethod(name), MonoMod.Cil.ILContext.Manipulator(edit)))
+        for method, edit in ((body_visible.GetGetMethod(True), reveal_body), (zombie.GetMethod('Draw'), reveal_butter)):
+            hooks.append(ILHook(method, MonoMod.Cil.ILContext.Manipulator(edit)))
     except Exception:
         for hook in reversed(hooks):
             hook.Dispose()

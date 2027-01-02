@@ -827,9 +827,9 @@ class Reanimation:
         def Method(self) -> MethodInfo: ...
         @property
         def Target(self) -> typing.Any: ...
-        def BeginInvoke(self, self: Reanimation, callback: AsyncCallback, object: typing.Any) -> IAsyncResult: ...
+        def BeginInvoke(self, self_: Reanimation, callback: AsyncCallback, object: typing.Any) -> IAsyncResult: ...
         def EndInvoke(self, result: IAsyncResult) -> bool: ...
-        def Invoke(self, self: Reanimation) -> bool: ...
+        def Invoke(self, self_: Reanimation) -> bool: ...
 
 
 
@@ -1064,7 +1064,10 @@ class ReanimationType(typing.SupportsInt):
     WinterMelonOriginal : ReanimationType # 196
     TwinSunflowerOriginal : ReanimationType # 197
     ImitaterOriginal : ReanimationType # 198
-    NumReanims : ReanimationType # 199
+    WallnutShield : ReanimationType # 199
+    IceWallnutShield : ReanimationType # 200
+    ExplodeONutShield : ReanimationType # 201
+    NumReanims : ReanimationType # 202
     None_ : ReanimationType # -1
 
 

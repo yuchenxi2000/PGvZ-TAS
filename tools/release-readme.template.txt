@@ -57,7 +57,7 @@ Windows 和安卓手动安装
 
 ===== 波数信息 =====
 
-在游戏内第 5 页或网页「关卡与显示」页打开「显示波数信息」。电脑版布局的波数和倒计时显示在钱栏与关卡名之间，空间不足时在钱栏左侧分三行显示。手机版布局中显示在进度条下方。
+在游戏内第 5 页或网页「关卡与显示」页打开「显示波数信息」。电脑版布局的波数和倒计时显示在钱栏与关卡名之间，空间不足时在钱栏左侧分三行显示。手机版布局在右下角分三行显示，TAS 按钮和计时会自动上移。
 
 ===== TAS 工具 =====
 
@@ -200,7 +200,7 @@ Use page 3 for placement and page 4 for cleanup in the game. In the web UI, foll
 
 ===== Wave Info =====
 
-On page 5 or in the web UI’s Stage & Display tab, turn on “Show Wave Info.” In the desktop layout, the wave count and timers sit between the coin counter and the level name. When space is tight, they appear on three lines to the left of the coin counter. In the mobile layout, they appear below the progress meter.
+On page 5 or in the web UI’s Stage & Display tab, turn on “Show Wave Info.” In the desktop layout, the wave count and timers sit between the coin counter and the level name. When space is tight, they appear on three lines to the left of the coin counter. In the mobile layout, they appear on three lines in the lower-right corner. The TAS buttons and timer move up to make room.
 
 ===== TAS Tool =====
 

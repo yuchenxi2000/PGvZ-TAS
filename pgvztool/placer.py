@@ -9,6 +9,7 @@ from System.Reflection import BindingFlags
 from enum import Enum
 from pgvz import *
 from .sync import Serializable
+from .zombie_waves import is_bowling_intro
 
 
 # 原生格子放大接口为 internal；反射调用原方法，沿用游戏的坐标、动画与退出逻辑。
@@ -235,9 +236,25 @@ class Placer(Serializable):
         board = GetBoard()
         if board is None:
             return
+
         for i in range(board.mZombies.Count):
             zombie = board.mZombies[i]
-            if zombie.mHasHead and not zombie.IsDeadOrDying() and (not enemy_only or not zombie.mMindControlled):
+            if not zombie.mHasHead or zombie.IsDeadOrDying() or (enemy_only and zombie.mMindControlled):
+                continue
+            bowling_boss = (zombie.mZombieType == Lawn.ZombieType.Boss
+                            and board.mApp.mGameMode == Lawn.GameMode.ChallengeWallnutBowling3)
+            # 入场和开战提示仍要读取僵王动画，跳过本次操作。
+            if bowling_boss and is_bowling_intro(board):
+                continue
+            if bowling_boss and enemy_only and board.mCurrentWave < board.mNumWaves:
+                # 暂停出怪时避免 BossDie 连带杀死友方。末波刷出后需保留原生通关结算。
+                wave = zombie.mFromWave
+                try:
+                    zombie.mFromWave = Lawn.GameConstants.ZOMBIE_WAVE_CUTSCENE
+                    zombie.DieNoLoot(False)
+                finally:
+                    zombie.mFromWave = wave
+            else:
                 zombie.DieNoLoot(False)
 
     def PlaceIceOnBoard(self, row: int, col: int):

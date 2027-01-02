@@ -14,6 +14,16 @@ NS = types.SimpleNamespace
 
 
 class MenuCatalogTests(unittest.TestCase):
+    def test_level_list_covers_builtin_game_modes_in_order(self):
+        modes = runpy.run_path(str(ROOT / 'pgvztool/ingame_pages.py'))['catalog']()['mode']
+        stub = (ROOT / 'typings/Lawn/__init__.pyi').read_text(encoding='utf-8')
+        # GameMode also contains aliases for category starts and counts.
+        values = dict(re.findall(r'^    (\w+) : GameMode # (\d+)$', stub, re.MULTILINE))
+        self.assertEqual(len(modes), int(values['GameModeCount']))
+        for index, (name, zh, en) in enumerate(modes):
+            self.assertEqual(int(values[name]), index, name)
+            self.assertTrue(zh.strip() and en.strip(), name)
+
     def test_spawn_and_wave_lists_share_short_zombie_names(self):
         data = runpy.run_path(str(ROOT / 'pgvztool/ingame_pages.py'))['catalog']()
         names = {key: (zh, en) for key, zh, en in data['zombieType']}

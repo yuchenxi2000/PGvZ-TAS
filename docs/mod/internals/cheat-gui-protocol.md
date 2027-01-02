@@ -317,6 +317,15 @@ sync_reg.push_state(cheat=('daisyMode', 'danceMode'), weather=None)
 `Placer.RemoveZombieOnBoard()`。两者都只处理存活且有头的僵尸，并调用 `DieNoLoot(False)`。
 仅移除敌方时，根据 `mMindControlled` 保留魅惑僵尸。
 
+「坚果保龄球：地狱」的[僵王入场和开战提示](../../game-mechanics/levels/zombie-spawning.md#坚果保龄球地狱)
+需要持续读取僵王动画。清场按 `mChallengeState` 判断入场阶段，期间跳过僵王，照常清除其他目标，不排队补杀。
+开战提示消失后再点一次即可立即移除僵王，即使「暂停出怪」使波数停在 29 也生效。
+若此时移除僵王，恢复出怪时原版 `SpawnZombieWave()` 会因场上没有僵王而再次触发入场。
+
+末波刷出前仅清敌方时，在调用该关僵王的 `DieNoLoot(False)` 期间临时将其波号设为 `ZOMBIE_WAVE_CUTSCENE`，
+避免 `BossDie()` 连带杀死友方。末波刷出后沿用原生死亡流程，确保只剩僵王时也能发放通关奖励。
+「直接过关」和「跳到下一轮」仍先结束入场，再立即结算关卡。
+
 ### 地形编辑
 
 “地形”页只在点击“读取当前地形”时用 `sendAction('getTerrain')` 读取当前关卡，可丢弃

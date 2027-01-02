@@ -696,7 +696,7 @@ class Board(Widget, AlmanacListener, ButtonListener):
     def AddGraveStones(self, theGridX: int, theCount: int) -> None: ...
     def AddPlant(self, theGridX: int, theGridY: int, theSeedType: SeedType, theImitaterType: SeedType) -> Plant: ...
     def AddProjectile(self, theX: int, theY: int, aRenderOrder: int, theRow: int, projectileType: ProjectileType) -> Projectile: ...
-    def AddWind(self, windType: WindType) -> None: ...
+    def AddWind(self, windType: WindType, row: int, centerX: float = ...) -> None: ...
     def AreEnemyZombiesOnScreen(self) -> bool: ...
     def AttachCamera(self, theCamera: Board.Camera) -> None: ...
     def AwardCloseShave(self) -> bool: ...
@@ -1772,6 +1772,9 @@ class ChallengeState(typing.SupportsInt):
     CornRouletteWaitForResultZombie : ChallengeState # 21
     CornRouletteScorePlayer : ChallengeState # 22
     CornRouletteScoreZombie : ChallengeState # 23
+    BowlingBossFadeOut : ChallengeState # 24
+    BowlingBossEnter : ChallengeState # 25
+    BowlingBossReady : ChallengeState # 26
 
 
 class ChosenSeed:
@@ -3530,7 +3533,8 @@ class GameMode(typing.SupportsInt):
     OccupyHighGround : GameMode # 150
     CornRoulette : GameMode # 151
     CornRouletteEndless : GameMode # 152
-    GameModeCount : GameMode # 153
+    ChallengeWallnutBowling3 : GameMode # 153
+    GameModeCount : GameMode # 154
     CreativeLevel : GameMode # 40000
     OnlineLevel : GameMode # 50000
 
@@ -6961,7 +6965,9 @@ class PlayerInfo:
     @typing.overload
     def __init__(self, id: int) -> None: ...
     m500pMode : bool
+    mAdvancedGraphics : bool
     mAdventureModeHard : bool
+    MaxPlantAffection : int
     mCardGroup : Array_1[CardGroup]
     mChallengeRecords : Array_1[int]
     mClassicSeedChooser : bool
@@ -7037,6 +7043,7 @@ class PlayerInfo:
     def GamerSignedInCallback(self, sender: typing.Any, args: SignedInEventArgs) -> None: ...
     def GetLevel(self) -> int: ...
     def GetOnlineChallengeRecord(self, levelId: str) -> int: ...
+    def GetPlantAffection(self, theSeedType: SeedType) -> int: ...
     def HandleAfterLoading(self, version: int) -> None: ...
     def LoadDetails(self) -> bool: ...
     def LoadDetailsOld(self) -> bool: ...
@@ -7649,6 +7656,8 @@ class SaveFileVersion(typing.SupportsInt):
     ClassicConveyorOffset : SaveFileVersion # 19
     MailboxState : SaveFileVersion # 20
     CornRouletteCards : SaveFileVersion # 21
+    PlantAffection : SaveFileVersion # 22
+    OptionAdvancedGraphics : SaveFileVersion # 23
 
 
 class ScaryPotType(typing.SupportsInt):
@@ -9045,7 +9054,7 @@ class UserDialogs(typing.SupportsInt):
 
 
 class Wind:
-    def __init__(self, windType: WindType) -> None: ...
+    def __init__(self, windType: WindType, row: int, centerX: float = ...) -> None: ...
     mAge : int
     mCurrentWind : Vector2
     mDead : bool
@@ -9064,7 +9073,9 @@ class WindType(typing.SupportsInt):
     
     # Values:
     Blover : WindType # 0
-    NumWindTypes : WindType # 1
+    Squash : WindType # 1
+    RowGust : WindType # 2
+    NumWindTypes : WindType # 3
 
 
 class ZenGarden(ButtonListener, StoreListener):
@@ -9109,7 +9120,7 @@ class ZenGarden(ButtonListener, StoreListener):
     def DrawPottedPlant(self, g: Graphics, x: float, y: float, thePottedPlant: PottedPlant, theScale: float, theDrawPot: bool) -> None: ...
     def DrawPottedPlantIcon(self, g: Graphics, x: float, y: float, thePottedPlant: PottedPlant) -> None: ...
     def EnterPlantInteraction(self, thePlant: Plant) -> None: ...
-    def FeedChocolateToPlant(self, thePlant: Plant) -> None: ...
+    def FeedChocolateToPlant(self, thePlant: Plant) -> bool: ...
     def FindOpenZenGardenSpot(self, theSpotX: clr.Reference[int], theSpotY: clr.Reference[int], theGardenType: GardenType) -> bool: ...
     @staticmethod
     def GetNextGarden(theApp: LawnApp, theCurrent: clr.Reference[GardenType], theBackground: clr.Reference[BackgroundType], theTree: clr.Reference[bool], theNext: int) -> None: ...

@@ -1,9 +1,19 @@
 # 更新日志
 
-## [unreleased]
+## [2.1.0] - 2027-01-02
+
+**升级提醒**　PGvZ 2.0.2 调整了游戏内部实现，旧版修改器的许多功能在该版本中无法使用。建议游玩 PGvZ 2.0.2 的玩家将修改器更新至 2.1.0。
+
+### 新增
+
+- 网页和游戏内面板的关卡列表新增「坚果保龄球：地狱」（坚果保龄球 3）。
+- 出怪列表计入[第 30 波单独入场的僵王](docs/game-mechanics/levels/zombie-spawning.md#坚果保龄球地狱)。TAS 预判计入入场结束后到实际刷怪的一帧。
 
 ### 修改
 
+- 手机版布局的「显示波数信息」移到右下角，波数和两种倒计时分三行显示，同时启用 TAS 时按钮和计时自动上移。经典布局保持原位。
+- 手写 IronPython 的 [clr 类型存根](typings/clr.pyi)，补充程序集加载、反射和 `Reference[T]` 等接口的类型提示。
+- 适配 PGvZ 2.0.2，更新游戏与引擎的 Python 类型存根，保留数组、列表和委托的手工注解，清理关键字冲突、重复参数和无效声明。
 - 游戏内面板左下角保留原有的石质翻页按钮，用游戏的加速箭头替换「上一页」「下一页」文字，按原生加速按钮的位置对齐图标。
 - 下拉框的思源黑体 `▼` 与文字同字号，长名称截断时保留箭头。下拉列表用蓝底 `◀`、`▶` 翻页，只有一页时隐藏翻页按钮。下拉列表和出怪列表用棕底 `⏎` 返回。
 - 加宽列表搜索框，点右侧的红色小按钮 `×` 清除搜索词。
@@ -11,17 +21,27 @@
 ### 修复
 
 - 修复安卓 APK 内置修改器时，入口脚本在外部 `mods/` 目录查找文件，导致游戏内面板和网页服务无法启动的问题。现在从 `cheat-gui.py` 所在目录加载同包文件。
+- 临时修复火爆辣椒烧死[入水或跃起的海豚骑士、入水的潜水僵尸](docs/game-mechanics/zombies/burn-loot.md)时，计算掉落位置可能报错并中断清行的问题。确认官方修复后将移除此补丁。
+- 临时修复开启高级画面时，[巨型坚果](docs/game-mechanics/plants/giant-wallnut.md#屋顶与月夜的投影)在屋顶和月夜滚动后影子逐渐偏离本体的问题。
+- 「坚果保龄球：地狱」中，清场会跳过正在入场的僵尸博士。开战提示消失后再点一次即可杀死它，开启「暂停出怪」时也生效。若第 30 波尚未刷出，恢复出怪时原版会让僵尸博士重新入场。
+- 临时修复[巨型坚果](docs/game-mechanics/plants/giant-wallnut.md)在屋顶、月夜和高地保持初始高度、从部分格子出发无法撞击同行僵尸的问题。滚动时沿坡面升降，普通保龄球的换行规则保持不变。
+- 修复「隐形僵尸显形」在 PGvZ 2.0.2 中注册失败、导致修改器加载中断的问题。本体、普通阴影和高级画面投影共用新版显隐判定。
 
 ### 文档
 
+- 补充胜利音乐音量、割草机彩蛋外观、普通关卡花瓶、输入法快捷键和控制台断言日志的复查步骤，注明官方修复后可移除的修改器代码。
+- 记录 2.0.2 的[植物好感度](docs/game-mechanics/plants/zen-garden-potted-plants.md#植物好感度)初始值、存档格式及花园互动的接入情况，将「一键满好感」列为官方实装后的待办事项。
+- 记录[「我是僵尸」中手套放下植物会生成普通僵尸的原因](docs/game-mechanics/zombies/zombie-seed-type-flags.md#32-我是僵尸中的手套)，保留原版行为。
+- 说明[经典布局中魅惑僵尸卡面偏右下](docs/game-mechanics/zombies/zombie-seed-type-flags.md#经典布局中的卡面偏移)的原因。
+- 更新[战斗道具布局](docs/game-mechanics/other/combat-tool-layout.md)、[镜头坐标](docs/game-mechanics/other/rendering.md)和[隐形僵尸绘制](docs/game-mechanics/zombies/invisible-zombie-rendering.md)说明。复核巨型坚果命中、盆栽容量、僵尸卡费用与位置以及魅惑香蒲尖刺的帧伤，记录仍需实机验证的项目。
 - 在[渲染文档](docs/game-mechanics/other/rendering.md#面板图标与图集加载)中补充原生图标的图集位置、缩放和加载规则，列出两种返回按钮的资源名。
 - 在 [AGENTS.md](AGENTS.md) 中记录 GitHub 正式版的打包、推送、打标签、附件校验和发布流程，补充 Release 标题与说明的写法。
 - 补充[巨型坚果的命中判定](docs/game-mechanics/plants/giant-wallnut.md)，解释屋顶和月夜场景中只有从第一列出发才能撞击僵尸的原因。
 - 新增[待办列表](TODO.md)，在 [AGENTS.md](AGENTS.md) 中约定适配新版游戏时复查等待官方更新的事项。
-- 记录[休闲花园的盆栽类型与容量](docs/game-mechanics/plants/zen-garden-potted-plants.md)，补充巨型坚果盆栽通过稳定性检查后纳入批量获取的计划。
 - 记录[舞者和伴舞僵尸的舞步周期](docs/game-mechanics/zombies/dancer-timing.md)，说明读报僵尸暂停弹窗和局内暂停按钮对舞步计时的影响。
 - 将原 Board 静态初始化专题重整为[游戏启动与模组加载机制](docs/mod/internals/game-startup-and-mod-loading.md)，说明各平台的模组目录、加载顺序和修改器的延迟导入流程，将墓碑关卡越界作为案例。
 - 补充[植物和僵尸的血条显示条件](docs/game-mechanics/other/rendering.md#血条显示条件)。
+- 记录[休闲花园的盆栽类型与容量](docs/game-mechanics/plants/zen-garden-potted-plants.md)，说明巨型坚果无法移动、出售、点击放大或养护的原因，以及黄金水壶和钻石水壶可能触发的数组越界。「获得所有类型盆栽」和「毕业存档」继续排除巨型坚果。
 
 ## [2.0.1] - 2026-12-27
 
@@ -729,7 +749,7 @@
 - 修复安卓部分区域无法自动收集、移除天尸诅咒不完整，以及过长命令结果挤出网页界面的问题。
 - 进入月夜无尽前检查屋顶无尽存档，避免未经提示直接覆盖。
 
-[unreleased]: https://github.com/yuchenxi2000/PGvZ-TAS/compare/v2.0.1...main
+[2.1.0]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v2.1.0
 [2.0.1]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v2.0.1
 [2.0.0]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v2.0.0
 [1.20.1]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v1.20.1

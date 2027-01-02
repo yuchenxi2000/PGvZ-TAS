@@ -344,6 +344,56 @@ class TasRecoveryTests(unittest.TestCase):
 
 
 class TasOverlayTests(unittest.TestCase):
+    def load_overlay(self, namespace, name):
+        overlay = ROOT / 'pgvztool' / 'overlay.py'
+        tree = ast.parse(overlay.read_text(encoding='utf-8'))
+        nodes = [node for node in tree.body
+                 if (isinstance(node, ast.FunctionDef) and node.name == name)
+                 or (isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
+                     and node.targets[0].id == 'MOBILE_WAVE_INFO_HEIGHT')]
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), str(overlay), 'exec'), namespace)
+        return namespace[name]
+
+    def test_mobile_wave_info_fits_right_of_level_name(self):
+        ns = types.SimpleNamespace
+        lines = []
+        font = ns(StringWidth=lambda text: len(text) * 11)
+
+        def record(g, text, x, y, font, color, justify, scale):
+            lines.append((text, x, y, justify, scale))
+
+        draw = self.load_overlay({
+            'Lawn': ns(Board=object),
+            'Sexy': ns(Graphics=object, SexyColor=lambda *args: args,
+                       Constants=ns(Board_Offset_AspectRatio_Correction=100, UILevelPosition=ns(X=891)),
+                       Resources=ns(FONT_DWARVENTODCRAFT12=font),
+                       TodLib=ns(DrawStringJustification=ns(Right='right'), TodCommon=ns(TodDrawString=record))),
+        }, 'DrawWaveInfo')
+        board = ns(mWidth=1000, mApp=ns(mPlayerInfo=ns(mClassicSeedChooser=False)),
+                   mNumWaves=100, mZombieCountDown=5500, mHugeWaveCountDown=0,
+                   HasProgressMeter=lambda: True)
+        graphics = ns(SetColorizeImages=lambda enabled: None)
+        for height in (500, 600):
+            board.mHeight = height
+            for wave in (1, 100):
+                lines.clear()
+                board.mCurrentWave = wave
+                draw(board, graphics)
+                self.assertEqual([line[0] for line in lines], [f'Wave: {wave}/100', 'CD: 5500', 'Huge: --'])
+                self.assertEqual([line[2] for line in lines], [height - 66, height - 46, height - 26])
+                for text, x, _, justify, scale in lines:
+                    self.assertEqual((x, justify), (890, 'right'))
+                    self.assertGreaterEqual(x - font.StringWidth(text) * scale, 799)
+                    self.assertEqual(scale, 91 / font.StringWidth('Wave: 100/100'))
+
+        board.mCurrentWave = board.mNumWaves = 5
+        draw(board, graphics)
+        previous_scale = lines[-1][-1]
+        board.mHugeWaveCountDown = 750
+        draw(board, graphics)
+        self.assertEqual(lines[-1][0], 'Huge: 750')
+        self.assertEqual(lines[-1][-1], previous_scale)
+
     def test_classic_controls_clear_progress_meter_and_show_game_time(self):
         class Button:
             def __init__(self, button_id, board):
@@ -373,15 +423,13 @@ class TasOverlayTests(unittest.TestCase):
                        TodLib=ns(DrawStringJustification=ns(Right='right'),
                                  TodCommon=ns(TodDrawString=lambda g, text, x, y, *args: times.append((text, x, y))))),
             'tas_manager': manager,
+            'cheat_option': ns(showWaveInfo=False),
         }
-        overlay = ROOT / 'pgvztool' / 'overlay.py'
-        tree = ast.parse(overlay.read_text(encoding='utf-8'))
-        draw = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'DrawTasUI')
-        exec(compile(ast.Module(body=[draw], type_ignores=[]), str(overlay), 'exec'), namespace)
+        draw = self.load_overlay(namespace, 'DrawTasUI')
 
         player_info = ns(mClassicSeedChooser=True)
         board = ns(mWidth=1000, mHeight=600, mMainCounter=1234, mApp=ns(mPlayerInfo=player_info))
-        namespace['DrawTasUI'](board, object())
+        draw(board, object())
 
         self.assertEqual([(button.label, button.mX, button.mY) for button in manager.buttons],
                          [('Save', 800, 344), ('Undo', 800, 391), ('Redo', 800, 438), ('Adv', 800, 485)])
@@ -390,9 +438,18 @@ class TasOverlayTests(unittest.TestCase):
         player_info.mClassicSeedChooser = False
         board.mHeight = 500
         board.mMainCounter = 100
-        namespace['DrawTasUI'](board, object())
+        draw(board, object())
 
         self.assertEqual([button.mY for button in manager.buttons], [284, 331, 378, 425])
+        self.assertEqual(times[-1], ('t: 1.00', 880, 470))
+
+        namespace['cheat_option'].showWaveInfo = True
+        board.HasProgressMeter = lambda: True
+        draw(board, object())
+        self.assertEqual([button.mY for button in manager.buttons], [218, 265, 312, 359])
+        self.assertEqual(times[-1], ('t: 1.00', 880, 404))
+        board.HasProgressMeter = lambda: False
+        draw(board, object())
         self.assertEqual(times[-1], ('t: 1.00', 880, 470))
 
 

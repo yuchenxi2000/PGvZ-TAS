@@ -421,7 +421,8 @@ window.PGvZData = {
         {"label":"随机挑战","value":"ChallengeStageRandom","en":"Stage Random"},
         {"label":"占领高地","value":"OccupyHighGround","en":"Occupy High Ground"},
         {"label":"玉米轮盘赌","value":"CornRoulette","en":"Corn Roulette"},
-        {"label":"玉米轮盘赌(无尽)","value":"CornRouletteEndless","en":"Corn Roulette (Endless)"}
+        {"label":"玉米轮盘赌(无尽)","value":"CornRouletteEndless","en":"Corn Roulette (Endless)"},
+        {"label":"坚果保龄球：地狱","value":"ChallengeWallnutBowling3","en":"Wall-nut Bowling (Hell)"}
     ],
     "lineupCodeMap": {
         "day": [

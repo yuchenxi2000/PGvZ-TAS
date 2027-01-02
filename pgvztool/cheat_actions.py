@@ -6,6 +6,7 @@ import Sexy
 from pgvz import *
 from pgvz.lineup import LineUp
 from .cheat import cheat_option
+from .zombie_waves import end_bowling_intro
 
 
 _CHEAT_ERROR_DIALOG_ID = 902
@@ -125,6 +126,7 @@ class CheatActions:
                 # 非 Playing 时 FadeOutLevel 直接结束，不会设置此计数器。
                 # 结算时保持非负，避免 GetSurvivalFlagsCompleted 少算最后一旗。
                 board.mBoardFadeOutCounter = 600
+        end_bowling_intro(board)
         if not lawnApp.IsIZombieLevel():
             for zombie in IterAliveZombies():
                 zombie.DieNoLoot(False)

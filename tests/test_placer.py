@@ -4,6 +4,7 @@ import enum
 import pathlib
 import types
 import unittest
+from unittest.mock import Mock
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -23,7 +24,7 @@ class PlacerTests(unittest.TestCase):
         self.lawn = types.SimpleNamespace()
         for name, members in {
             'SeedType': ['Peashooter', 'Sunflower'],
-            'ZombieType': ['Normal', 'Football'],
+            'ZombieType': ['Normal', 'Football', 'Boss'],
             'GridItemType': ['Ladder', 'ScaryPot', 'Rake', 'Crater', 'Gravestone'],
             'GridItemState': ['ScaryPotQuestion', 'ScaryPotLeaf', 'ScaryPotZombie'],
             'ScaryPotType': ['None', 'Seed', 'Zombie', 'Sun'],
@@ -32,7 +33,9 @@ class PlacerTests(unittest.TestCase):
             'CursorType': ['Normal', 'Hammer'],
             'GameObjectType': ['Shovel', 'Glove', 'WateringCan'],
             'GameScenes': ['Playing', 'LevelIntro'],
-            'GameMode': ['Adventure', 'ChallengeZenGarden', 'TreeOfWisdom', 'Upsell', 'Intro'],
+            'ChallengeState': ['Normal', 'BowlingBossFadeOut', 'BowlingBossEnter', 'BowlingBossReady'],
+            'GameMode': ['Adventure', 'ChallengeZenGarden', 'TreeOfWisdom', 'Upsell', 'Intro',
+                         'ChallengeWallnutBowling3'],
         }.items():
             setattr(self.lawn, name, enum.Enum(name, members))
         items = []
@@ -99,6 +102,82 @@ class PlacerTests(unittest.TestCase):
 
         self.load_functions('overlay.py', '_is_battle_ui_scene', '_layout_combat_tool_row',
                             'GetCombatToolRects', 'IsNativeBattleButtonAt', 'DrawEasyPlaceUI')
+
+    def bowling_board(self, phase):
+        self.load_functions('zombie_waves.py', 'is_bowling_intro')
+        self.lawn.GameConstants = NS(ZOMBIE_WAVE_CUTSCENE=-2)
+        self.namespace['script_manager'] = Mock()
+        board = self.board
+        board.mApp.mGameMode = self.lawn.GameMode.ChallengeWallnutBowling3
+        board.mCurrentWave, board.mNumWaves = 29, 30
+        board.mZombieCountDownStart, board.mZombieCountDown = 2700, 0
+        board.mChallenge = NS(mChallengeState=phase, mReanimChallenge=Mock())
+
+        class Zombies(list):
+            Count = property(len)
+
+        board.mZombies = Zombies()
+        return board
+
+    def add_zombie(self, boss=False, friendly=False):
+        kind = self.lawn.ZombieType.Boss if boss else self.lawn.ZombieType.Normal
+        z = NS(mZombieType=kind, mHasHead=True, mMindControlled=friendly, mFromWave=0,
+               mDead=False, DieNoLoot=Mock())
+        z.IsDeadOrDying = lambda: z.mDead
+
+        def die(loot):
+            z.mDead = True
+            if boss and z.mFromWave != self.lawn.GameConstants.ZOMBIE_WAVE_CUTSCENE:
+                for other in self.board.mZombies:
+                    other.mDead = True
+
+        z.DieNoLoot.side_effect = die
+        self.board.mZombies.append(z)
+        return z
+
+    def test_bowling_intro_skips_boss_until_another_click_even_when_spawning_paused(self):
+        state = self.lawn.ChallengeState
+        for phase in (state.BowlingBossFadeOut, state.BowlingBossEnter, state.BowlingBossReady):
+            for enemy_only in (True, False):
+                with self.subTest(phase=phase, enemy_only=enemy_only):
+                    board = self.bowling_board(phase)
+                    boss = None if phase == state.BowlingBossFadeOut else self.add_zombie(boss=True)
+                    enemy = self.add_zombie()
+                    ally = self.add_zombie(friendly=True)
+                    self.placer.RemoveZombieOnBoard(enemy_only)
+                    enemy.DieNoLoot.assert_called_once_with(False)
+                    self.assertEqual(ally.mDead, not enemy_only)
+                    self.assertEqual(board.mChallenge.mChallengeState, phase)
+                    board.mChallenge.mReanimChallenge.ReanimationDie.assert_not_called()
+                    if boss is None:
+                        boss = self.add_zombie(boss=True)
+                    board.mChallenge.mChallengeState = state.Normal
+                    board.mZombieCountDown = 1
+                    boss.DieNoLoot.assert_not_called()
+                    self.placer.RemoveZombieOnBoard(enemy_only)
+                    boss.DieNoLoot.assert_called_once_with(False)
+                    self.assertEqual(boss.mFromWave, 0)
+                    self.assertEqual(ally.mDead, not enemy_only)
+                    self.assertEqual((board.mCurrentWave, board.mZombieCountDown, board.mZombieCountDownStart),
+                                     (29, 1, 2700))
+                    self.namespace['script_manager'].RunInThread.assert_not_called()
+
+    def test_bowling_clear_preserves_friendly_boss_after_intro(self):
+        board = self.bowling_board(self.lawn.ChallengeState.Normal)
+        board.mCurrentWave = 30
+        boss = self.add_zombie(boss=True, friendly=True)
+        self.placer.RemoveZombieOnBoard(True)
+        boss.DieNoLoot.assert_not_called()
+        self.placer.RemoveZombieOnBoard()
+        boss.DieNoLoot.assert_called_once_with(False)
+
+    def test_last_bowling_boss_keeps_native_level_award_check(self):
+        board = self.bowling_board(self.lawn.ChallengeState.Normal)
+        board.mCurrentWave = 30
+        boss = self.add_zombie(boss=True)
+        boss.DieNoLoot.side_effect = lambda _: self.assertEqual(boss.mFromWave, 0)
+        self.placer.RemoveZombieOnBoard(True)
+        boss.DieNoLoot.assert_called_once_with(False)
 
     def load_functions(self, file, *names):
         tree = ast.parse((ROOT / 'pgvztool' / file).read_text(encoding='utf-8'))

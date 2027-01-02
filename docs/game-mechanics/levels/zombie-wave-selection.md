@@ -33,7 +33,7 @@
 
 ## 查看与重新填充出怪列表
 
-以下按 PGvZ 1.4.5 的 `Board`、`Challenge`、`CutScene` 和 `LawnApp` 核对。
+以下按 PGvZ 1.4.5 的 `Board`、`Challenge`、`CutScene` 和 `LawnApp` 核对，并补充 2.0.2 的「坚果保龄球：地狱」。
 
 - `mZombiesInWave` 是 100×50 的二维数组。取前 `mNumWaves` 行，每行从第 0 格读到
   `ZombieType.Invalid` 为止，满行则取全部 50 格。重填后结束标记后方可能留有旧值。
@@ -42,6 +42,8 @@
 - 创意关卡 `CSMustHaveZombie.mZombies` 已写入数组。`mZombiesInRow` 由
   `SpawnZombieWave()` 在读取数组后额外生成，按零基波号另计一次。表格统计计划数量，
   不预测雪橇车僵尸小队因冰道不足而临时改刷普通僵尸等变化，也不统计墓碑冒出的僵尸。
+- 「坚果保龄球：地狱」的[末波僵王](zombie-spawning.md#坚果保龄球地狱)由入场动画单独生成。
+  列表按原版计划在第 30 波另计一只，不写入出怪数组。若玩家提前放置了僵王，实际会跳过入场。
 - 波次数大于零仍可能不使用这张表。例如「打僵尸」有独立的生成逻辑。判断依据见
   [接管标准刷新的模式](zombie-spawning.md#7-关闭或接管标准刷新的模式)。
   直接调用 `Challenge.UpdateZombieSpawning()` 查询会推进「打僵尸」的状态。

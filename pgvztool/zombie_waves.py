@@ -8,6 +8,23 @@ class WavesUnavailable(RuntimeError):
     pass
 
 
+def is_bowling_intro(board):
+    state = Lawn.ChallengeState
+    return board.mChallenge.mChallengeState in (state.BowlingBossFadeOut, state.BowlingBossEnter, state.BowlingBossReady)
+
+
+def end_bowling_intro(board):
+    # 直接结算关卡时先退出入场，避免 Board.Update 继续读取已释放的动画。
+    if not is_bowling_intro(board):
+        return
+    challenge = board.mChallenge
+    if challenge.mReanimChallenge is not None:
+        challenge.mReanimChallenge.ReanimationDie()
+        challenge.mReanimChallenge = None
+    challenge.mChallengeState = Lawn.ChallengeState.Normal
+    challenge.mChallengeStateCounter = 0
+
+
 def _uses_wave_list(app, board):
     if (board is None or app.mGameScene not in (Lawn.GameScenes.LevelIntro, Lawn.GameScenes.Playing)
             or board.mLevelComplete or not 0 < board.mNumWaves <= board.mZombiesInWave.GetLength(0)):
@@ -42,6 +59,10 @@ def _wave_table(app, board):
             for entry in fixed.mZombiesInRow[wave]:
                 index = int(entry.Item1)
                 counts[index] = counts.get(index, 0) + 1
+        # 末波前由 PlayBossEnter 单独生成，原生出怪数组里没有这只僵王。
+        if wave == board.mNumWaves - 1 and app.mGameMode == Lawn.GameMode.ChallengeWallnutBowling3:
+            boss = int(Lawn.ZombieType.Boss)
+            counts[boss] = counts.get(boss, 0) + 1
         types.update(counts)
         rows.append(counts)
     columns = sorted(types)

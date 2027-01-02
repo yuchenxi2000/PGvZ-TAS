@@ -108,8 +108,12 @@ class WaveClock:
                 and board.mHugeWaveCountDown == before_huge - elapsed
             )
             if huge_started or huge_advanced:
-                self._RecordThreshold(
-                    board, wave, board.mHugeWaveCountDown, 'huge_wave')
+                remaining = board.mHugeWaveCountDown
+                # 坚果保龄球 3 末波先播僵王入场。动画期间主计数器暂停，恢复后再走一帧才刷怪。
+                if (wave == board.mNumWaves and GetLawnApp().mGameMode == Lawn.GameMode.ChallengeWallnutBowling3
+                        and board.GetBossZombie() is None):
+                    remaining += 1
+                self._RecordThreshold(board, wave, remaining, 'huge_wave')
             return
 
         expected_count_down = before_count_down - elapsed

@@ -214,8 +214,8 @@ class JsonTokenType(typing.SupportsInt):
     Comment : JsonTokenType # 6
     String : JsonTokenType # 7
     Number : JsonTokenType # 8
-    True : JsonTokenType # 9
-    False : JsonTokenType # 10
+    True_ : JsonTokenType # 9
+    False_ : JsonTokenType # 10
     Null : JsonTokenType # 11
 
 
@@ -232,8 +232,8 @@ class JsonValueKind(typing.SupportsInt):
     Array : JsonValueKind # 2
     String : JsonValueKind # 3
     Number : JsonValueKind # 4
-    True : JsonValueKind # 5
-    False : JsonValueKind # 6
+    True_ : JsonValueKind # 5
+    False_ : JsonValueKind # 6
     Null : JsonValueKind # 7
 
 
