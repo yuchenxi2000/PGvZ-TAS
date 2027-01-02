@@ -5,6 +5,7 @@
 ### 修复
 
 - 修复点击「移除冰道」后，下一辆雪橇车僵尸在同一行铺冰时[旧冰道重新出现](docs/game-mechanics/zombies/ice-trail.md)的问题。
+- 修复经典布局下「坚果保龄球：地狱」等关卡的波数信息随倒计时位数变化左右跳动的问题。[波数和两种倒计时](docs/game-mechanics/other/combat-tool-layout.md#windows-电脑版布局)固定在左下角，分三行左对齐显示。手机版布局保持不变。
 
 ## [2.1.0] - 2027-01-02
 

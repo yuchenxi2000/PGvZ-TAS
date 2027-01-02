@@ -350,9 +350,63 @@ class TasOverlayTests(unittest.TestCase):
         nodes = [node for node in tree.body
                  if (isinstance(node, ast.FunctionDef) and node.name == name)
                  or (isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
-                     and node.targets[0].id == 'MOBILE_WAVE_INFO_HEIGHT')]
+                     and node.targets[0].id == 'WAVE_INFO_HEIGHT')]
         exec(compile(ast.Module(body=nodes, type_ignores=[]), str(overlay), 'exec'), namespace)
         return namespace[name]
+
+    def test_classic_wave_info_stays_in_screen_corner(self):
+        ns = types.SimpleNamespace
+        lines = []
+        font = ns(StringWidth=lambda text: len(text) * 10)
+
+        def record(g, text, x, y, font, color, justify, scale):
+            lines.append((text, x + g.mTransX, y + g.mTransY, justify, scale))
+
+        draw = self.load_overlay({
+            'Lawn': ns(Board=object),
+            'Sexy': ns(Graphics=object, SexyColor=lambda *args: args,
+                       Constants=ns(Board_Offset_AspectRatio_Correction=100, UICoinBankPosition=ns(X=38)),
+                       Resources=ns(FONT_DWARVENTODCRAFT12=font),
+                       TodLib=ns(DrawStringJustification=ns(Left='left'), TodCommon=ns(TodDrawString=record))),
+        }, 'DrawWaveInfo')
+        app = ns(mPlayerInfo=ns(mClassicSeedChooser=True), IsSlotMachineLevel=lambda: False)
+        board = ns(mApp=app, mHeight=600, mNumWaves=30, mZombieCountDownStart=2700,
+                   HasProgressMeter=lambda: True)
+        graphics = ns(SetColorizeImages=lambda enabled: None)
+        for wave, cd, huge, dx, dy in [(9, 1000, 0, 100, 0), (9, 999, 0, 96, -6),
+                                       (9, 5, 750, 99, 4), (10, 2700, 0, 100, 0)]:
+            lines.clear()
+            board.mCurrentWave, board.mZombieCountDown, board.mHugeWaveCountDown = wave, cd, huge
+            graphics.mTransX, graphics.mTransY = dx, dy
+            draw(board, graphics)
+            self.assertEqual(lines, [
+                (f'Wave: {wave}/30', 10, 534, 'left', 0.9),
+                (f'CD: {cd}', 10, 554, 'left', 0.9),
+                (f'Huge: {huge or "--"}', 10, 574, 'left', 0.9),
+            ])
+
+        # 拉霸的钱栏左移 50 像素。按末波和倒计时初值预留宽度。
+        app.IsSlotMachineLevel = lambda: True
+        board.mNumWaves = 100
+        for start in (5500, 1234567890):
+            board.mZombieCountDownStart = start
+            scales = []
+            for wave, cd in [(1, start), (100, 9)]:
+                lines.clear()
+                board.mCurrentWave, board.mZombieCountDown = wave, cd
+                draw(board, graphics)
+                self.assertEqual(len(lines), 3)
+                for text, x, _, justify, scale in lines:
+                    self.assertEqual((x, justify), (10, 'left'))
+                    self.assertGreater(scale, 0)
+                    self.assertLessEqual(x + font.StringWidth(text) * scale, 80)
+                    scales.append(scale)
+            self.assertEqual(len(set(scales)), 1)
+
+        board.HasProgressMeter = lambda: False
+        lines.clear()
+        draw(board, graphics)
+        self.assertEqual(lines, [])
 
     def test_mobile_wave_info_fits_right_of_level_name(self):
         ns = types.SimpleNamespace
