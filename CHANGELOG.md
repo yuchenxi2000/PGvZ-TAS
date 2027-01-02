@@ -1,5 +1,12 @@
 # 更新日志
 
+## [unreleased]
+
+### 文档
+
+- 说明[逻辑帧与绘制帧](docs/game-mechanics/other/rendering.md#逻辑帧与绘制帧)的关系及 Windows 版的垂直同步设置。
+- 补充游戏[高级画质](docs/game-mechanics/other/rendering.md#高级画质)的绘制顺序、Shader 调用、动态投影、光照、水波和冰层机制，说明右侧草丛摆动与画质开关的关系。
+
 ## [2.1.1] - 2027-01-02
 
 ### 修复
@@ -756,6 +763,7 @@
 - 修复安卓部分区域无法自动收集、移除天尸诅咒不完整，以及过长命令结果挤出网页界面的问题。
 - 进入月夜无尽前检查屋顶无尽存档，避免未经提示直接覆盖。
 
+[unreleased]: https://github.com/yuchenxi2000/PGvZ-TAS/compare/v2.1.1...main
 [2.1.1]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v2.1.1
 [2.1.0]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v2.1.0
 [2.0.1]: https://github.com/yuchenxi2000/PGvZ-TAS/releases/tag/v2.0.1

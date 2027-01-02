@@ -1,6 +1,6 @@
 # 游戏渲染与坐标系统
 
-依据 PGvZ 1.4.3 的反编译源码核对。战斗镜头、道具绘制批次与种子栏叠加绘制已按 2.0.2 复核。
+依据 PGvZ 1.4.3 的反编译源码核对。战斗镜头、高级画质、道具绘制批次与种子栏叠加绘制已按 2.0.2 复核。
 
 ## 三种坐标系统
 
@@ -42,6 +42,96 @@ screenY = (boardY - halfH) * Zoom + halfH + Camera.Y
 | Camera | `Zoom` | 缩放 |
 
 `Zombie.mX = (int)Zombie.mPosX`，差值 `mPosX - mX` 为亚像素偏移，由 `GetDrawPos` 用于平滑渲染。PC 上两者数值看起来一样是因为小数部分很小。
+
+## 高级画质
+
+PGvZ 2.0.0 新增的「高级画质」控制战场表面的绘制。`PlayerInfo.mAdvancedGraphics` 默认开启，
+随玩家档案保存。`LawnApp.AdvancedGraphicsEnabled` 在 `gLowFramerate` 为真时强制返回假。
+关闭选项后，`Board.SyncWater()` 会释放整套表面渲染资源，包括非泳池场景的投影和光照。
+
+### 逻辑帧与绘制帧
+
+`Sexy.Main` 将目标更新间隔设为 10 毫秒，分别通过 `Update()` 和 `Draw()` 处理更新与绘制。
+正常战斗中，`LawnApp.UpdateFrames()` 和 `Board.Update()` 的[两层倍速循环](speed-control.md)
+决定一次更新内调用几次 `Board.UpdateGame()`。例如全局 1 倍、关卡 3 倍时，战斗逻辑连续推进三帧，
+中间不会插入绘制。手动暂停时，战斗逻辑停止，`Main.Draw()` 仍可调用 `LawnApp.DrawGame()`
+绘制当前状态。目标更新频率不能用来推断实际绘制帧率。
+
+水波跨越两个阶段。逻辑帧收集水面冲击，`LawnApp.UpdateFrames()` 在全局倍速循环结束后调用一次
+`Board.AdvanceWater()`，按条件推进水面时间线。`WaterSimulation.Advance()` 在绘制预处理时
+消费队列中待处理的模拟步。一次绘制可以执行零步或多步波场计算。
+
+### 垂直同步与刷新率
+
+Windows 版 2.0.2 附带的 MonoGame DesktopGL 3.8.1.303 默认使用固定时间步。
+`Game.Tick()` 等到累计时间够一个步长，再按每 10 毫秒一次执行所需的 `Update()`，最后至多调用一次
+`Draw()`。因此正常运行时绘制上限约为 100 FPS。若垂直同步生效且屏幕为 60 Hz，游戏可以在
+一次绘制前更新一到两次，维持每秒约 100 次外层更新和 60 次绘制。
+
+`Main.graphics_DeviceCreated()` 虽然写入 `PresentInterval.Immediate`，但该属性赋值本身不会改变
+OpenGL 的交换间隔。`Main.Initialize()` 随后设置后备缓冲区尺寸并调用 `ApplyChanges()`。
+`GraphicsDeviceManager` 按默认开启的 `SynchronizeWithVerticalRetrace` 重新生成参数，
+用 `PresentInterval.One` 重置设备。`GraphicsDevice.OnPresentationChanged()` 据此向 SDL 请求交换间隔 1。
+最终是否同步还受驱动和显示环境影响。游戏没有将显示器刷新率设为 100 Hz。
+
+### 每帧合成顺序
+
+1. `LawnApp.DrawGame()` 在 `BeginFrame()` 前调用 `Board.PrepareSurfaceFrame()`。
+   先生成本帧的绘制列表，再由 `BoardScene.Collect()` 提取精灵、Spine 骨骼网格、接触点和光源。
+   `BoardSurfaceRenderer.Prepare()` 在离屏纹理上准备地面光照、投影和水面数据。
+2. 画完背景图后，`BoardSurfaceRenderer.DrawBackdrop()` 依次叠加地面光照、阴影和水面。
+   水面可以同时使用倒影图和阴影图。商店、图鉴、暴风雨全黑阶段等会跳过预处理。
+3. `Board.DrawGameObjects()` 复用绘制列表，按原顺序画前景并在相应对象之后画光晕。
+   `Reanimation.DrawSpineGroup()` 在绘制条件匹配时复用预处理算出的姿势。
+   只有已画出投影的对象才通过 `HasProjectedShadow()` 跳过原有阴影。
+   因此修改器在 `Board.Draw()` 之后追加的血条等叠加层不会出现在泳池倒影中。
+
+### Shader 调用与纹理传递
+
+`BoardSurfaceRenderer` 调度各阶段。以泳池倒影为例，`ProjectionPass` 加载 `shaders/LawnProjection`，
+`BoardEffects.RequirePass("Mirror")` 按名称取出对应技术（Technique）中唯一的 `EffectPass`。
+`ProjectionGeometry.AddVertex()` 把场地坐标、距接触线的有符号高度和水线裁剪标志写入 `Position`，
+把纹理坐标和地形落差写入 `UV`。同一批顶点可供倒影和阴影使用。
+
+`ProjectionPass.Render()` 将倒影纹理设为渲染目标，设置 `Target` 参数，调用 `mirrorPass.Apply()`。
+`ProjectionBatches.Submit()` 将角色图集绑定到纹理槽 0，调用 `DrawUserIndexedPrimitives()` 提交三角形。
+离屏阶段结束后，`EffectDeviceState` 切回屏幕并恢复图形设备状态。倒影纹理保留在 GPU 上供后续采样。
+
+`DrawBackdrop()` 将倒影和阴影传给 `WaterPass.Draw()`。水面合成时，纹理槽 0 到 6 依次对应背景、
+法线、冰层遮罩、倒影、阴影、波场和水流。若有波场、倒影和阴影且没有水流图，选中 `RippleShaded`。
+`Sexy.Graphics.DrawEffectQuad()` 将泳池可见区域转为两个三角形，`DrawEffectQuads()` 暂停普通精灵批次，
+应用所选通道、绑定纹理、提交绘制，再恢复普通绘制。
+
+### 阴影、倒影与光源
+
+`ProjectionGeometry` 用动画当前帧的顶点、纹理坐标和透明度构造投影，并记录脚下接触线与地形落差。
+`ProjectionPass` 使用 `LawnProjection` 的普通阴影、屋顶阴影和镜像通道，目标纹理的宽高各为对应区域的两倍。
+阴影重叠时取最大值，避免同一角色的多个部件叠出深色接缝。接触点与落差必须匹配，
+见[巨型坚果在屋顶的投影偏移](../plants/giant-wallnut.md#屋顶与月夜的投影)。
+
+以物体与水面等高的情况为例，`BoardLayout.MirrorY()` 计算倒影范围时，
+接触线上方 100 像素的点映到线下 81 像素。水面合成还会用到波场和冰层遮罩。
+火炬树桩、路灯花、火球等提供光源。`GroundLighting` 用 `LawnLighting` 在宽高各减半的纹理上累积地面光照，
+`WaterSpecular` 用同一批光源计算水面高光。
+
+### 水波与冰层
+
+水中种植、投射物落水和泳池清洁车移动等事件调用 `WaterTimeline.Impact()`。
+同一逻辑帧内距离小于 14 像素的冲击会合并，冰层覆盖率达到一半的位置不接受新冲击。
+`WaterTimeline` 每推进 100 个时间刻对应 60 个模拟步，记录冲击、风场、速度及冰层状态。
+`WaterSimulation` 用 GPU 读取上一张状态纹理、写入另一张纹理，再交换两者。
+`WaterPass` 按平静、涟漪或流动选择 `LawnWater` 的绘制通道，结合背景、法线、倒影和阴影绘制泳池。
+
+寒冰菇触发 `Board.FreezePool()` 时，冻结计数设为 300。`PoolIce` 按施放位置到各采样点的距离和多尺度噪声
+生成冻结与融化时间表。`IcePass` 据此绘制冰晶、扩散边缘和冰面。最后 48 个计数内首次采样有效的
+火炬树桩和火蘑菇，令附近冰面提前消融。这个局部变化影响冰层覆盖率和植物浮动幅度，
+不会缩短全场的冻结计数。
+
+### 右侧草丛
+
+2.0.2 的 `Board.UpdateCoverLayer()` 独立于画质开关。`SwayFoliage()` 取草丛所在位置的全局风与局部风之和，
+跳过底座，按叶片位置错开正弦摆动的相位。每次更新让 `mShakeX` 向目标值靠近差值的六分之一，
+风停后逐渐回正。因此关闭高级画质后，草丛仍可随风摆动。
 
 ## 绘制钩子的层级
 
